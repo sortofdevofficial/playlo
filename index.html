@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Playlu Console</title>
+  <style>
+    :root {
+      --bg: #060911;
+      --bezel: #0c1220;
+      --panel: #10182b;
+      --panel-2: #17223d;
+      --accent: #7c5cff;
+      --accent-2: #00e5c3;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --line: rgba(148, 163, 184, 0.16);
+      --ok: #34d399;
+      --err: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.24), transparent 48%),
+        radial-gradient(circle at 50% 100%, rgba(0, 229, 195, 0.08), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Console Bar */
+    .console-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.9rem 5%;
+      background: rgba(12, 18, 32, 0.94);
+      border-bottom: 1px solid var(--line);
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 900;
+      font-size: 1.15rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent-2);
+      box-shadow: 0 0 10px var(--accent-2);
+    }
+
+    .console-nav {
+      display: flex;
+      gap: 0.7rem;
+    }
+
+    .console-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 0.6rem 1.2rem;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .console-btn:hover {
+      background: #1f2e52;
+      border-color: rgba(124, 92, 255, 0.6);
+    }
+
+    .console-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .console-btn:active { transform: scale(0.97); }
+
+    /* Main Console Stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 5%;
+      gap: 1rem;
+    }
+
+    .console-shell {
+      width: 100%;
+      max-width: 940px;
+      background: var(--bezel);
+      border: 2px solid rgba(124, 92, 255, 0.42);
+      border-radius: 24px;
+      padding: 1.25rem;
+      box-shadow: 0 0 60px rgba(124, 92, 255, 0.14);
+    }
+
+    .console-screen {
+      min-height: 380px;
+      background: linear-gradient(180deg, #101930 0%, #080c17 100%);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hud-user {
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    .hud-center {
+      text-align: center;
+      max-width: 520px;
+      margin: 2rem auto;
+    }
+
+    .hud-center h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.65rem;
+    }
+
+    .hud-center p {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      padding-top: 0.9rem;
+    }
+
+    /* Console Drawers */
+    .drawer {
+      display: none;
+      width: 100%;
+      max-width: 940px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.4rem 1.6rem;
+    }
+
+    .drawer.open { display: block; }
+
+    .drawer h2 {
+      font-size: 0.92rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .auth-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.1rem;
+      margin-bottom: 1.1rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .auth-btns {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-google {
+      background: #ffffff;
+      color: #090c14;
+      border: none;
+      padding: 0.6rem 1.15rem;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-out {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 0.6rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .username-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+    }
+
+    .username-input {
+      flex: 1;
+      min-width: 210px;
+      padding: 0.62rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .username-input:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    .username-input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .status-msg {
+      margin-top: 0.7rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+    .status-msg.ok { color: var(--ok); }
+    .status-msg.err { color: var(--err); }
+
+    @media (max-width: 640px) {
+      .auth-row { flex-direction: column; align-items: flex-start; }
+      .console-screen { padding: 1.25rem; min-height: 330px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="console-bar">
+    <div class="brand">
+      <span class="led" aria-hidden="true"></span>
+      <span>Playlu</span>
+    </div>
+    <nav class="console-nav" aria-label="Console Navigation">
+      <button class="console-btn" id="gamesBtn" aria-expanded="false">Games</button>
+      <button class="console-btn" id="settingsBtn" aria-expanded="false">Settings</button>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <section class="console-shell" aria-label="Console Frame">
+      <div class="console-screen">
+        <div class="hud-top">
+          <span>PLAYLU // SYS</span>
+          <span class="hud-user" id="headerUser">Guest</span>
+        </div>
+
+        <div class="hud-center">
+          <h1 id="screenTitle">Playlu</h1>
+          <p id="screenDesc">Open Settings to sign in with Google and set your username, or open Games.</p>
+        </div>
+
+        <div class="hud-bottom">
+          <span id="idLabel">ID: —</span>
+          <span id="syncLabel">Firestore: Standby</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Games Drawer -->
+    <section class="drawer" id="gamesDrawer">
+      <h2>Games</h2>
+      <button class="console-btn" id="selectFloorBtn">The Floor</button>
+    </section>
+
+    <!-- Settings Drawer -->
+    <section class="drawer" id="settingsDrawer">
+      <h2>Settings</h2>
+
+      <div class="auth-row">
+        <div>
+          <strong id="authStateText">Not signed in</strong>
+          <p class="sub" id="authSubText">Sign in with Google to link your account and username.</p>
+        </div>
+        <div class="auth-btns">
+          <button class="btn-google" id="signInBtn" type="button">Sign in with Google</button>
+          <button class="btn-out" id="signOutBtn" type="button">Sign out</button>
+        </div>
+      </div>
+
+      <form class="username-form" id="usernameForm">
+        <input
+          class="username-input"
+          id="usernameInput"
+          type="text"
+          maxlength="24"
+          placeholder="Username (3–24 letters, numbers, _)"
+          disabled
+        />
+        <button class="console-btn" id="saveUsernameBtn" type="submit" disabled>Save</button>
+      </form>
+
+      <p class="status-msg" id="statusMsg"></p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCy2uNFTRwACRUW-qAxTqa8-oNyBRMsR6Y",
+      authDomain: "playlo0.firebaseapp.com",
+      projectId: "playlo0",
+      storageBucket: "playlo0.firebasestorage.app",
+      messagingSenderId: "672132810366",
+      appId: "1:672132810366:web:b302243cf7312af6d07a2f",
+      measurementId: "G-F7NC64LNBN"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    // DOM refs
+    const gamesBtn = document.getElementById("gamesBtn");
+    const settingsBtn = document.getElementById("settingsBtn");
+    const gamesDrawer = document.getElementById("gamesDrawer");
+    const settingsDrawer = document.getElementById("settingsDrawer");
+    const selectFloorBtn = document.getElementById("selectFloorBtn");
+
+    const headerUser = document.getElementById("headerUser");
+    const screenTitle = document.getElementById("screenTitle");
+    const screenDesc = document.getElementById("screenDesc");
+    const idLabel = document.getElementById("idLabel");
+    const syncLabel = document.getElementById("syncLabel");
+
+    const authStateText = document.getElementById("authStateText");
+    const authSubText = document.getElementById("authSubText");
+    const signInBtn = document.getElementById("signInBtn");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const usernameForm = document.getElementById("usernameForm");
+    const usernameInput = document.getElementById("usernameInput");
+    const saveUsernameBtn = document.getElementById("saveUsernameBtn");
+    const statusMsg = document.getElementById("statusMsg");
+
+    let currentUser = null;
+    let currentNumId = null;
+
+    function setStatus(text, type = "") {
+      statusMsg.textContent = text;
+      statusMsg.className = `status-msg ${type}`.trim();
+    }
+
+    function toggleDrawer(which) {
+      const openGames = which === "games" && !gamesDrawer.classList.contains("open");
+      const openSettings = which === "settings" && !settingsDrawer.classList.contains("open");
+
+      gamesDrawer.classList.toggle("open", openGames);
+      gamesBtn.classList.toggle("active", openGames);
+      gamesBtn.setAttribute("aria-expanded", String(openGames));
+
+      settingsDrawer.classList.toggle("open", openSettings);
+      settingsBtn.classList.toggle("active", openSettings);
+      settingsBtn.setAttribute("aria-expanded", String(openSettings));
+    }
+
+    gamesBtn.addEventListener("click", () => toggleDrawer("games"));
+    settingsBtn.addEventListener("click", () => toggleDrawer("settings"));
+
+    selectFloorBtn.addEventListener("click", () => {
+      screenTitle.textContent = "The Floor";
+      screenDesc.textContent = "Selected in console menu.";
+      toggleDrawer(null);
+    });
+
+    // Minimal doc shape in u/{i}: { i: 1, uid: "...", u: "Player" }
+    async function loadOrCreateMinimalUser(user) {
+      const mapRef = doc(db, "uidMap", user.uid);
+      const mapSnap = await getDoc(mapRef);
+
+      if (mapSnap.exists()) {
+        currentNumId = mapSnap.data().i;
+        const uSnap = await getDoc(doc(db, "u", String(currentNumId)));
+        if (uSnap.exists()) return uSnap.data();
+      }
+
+      const counterRef = doc(db, "meta", "counters");
+      const fallbackName =
+        (user.displayName || "Player").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20) || "Player";
+
+      const createdDoc = await runTransaction(db, async (tx) => {
+        const cSnap = await tx.get(counterRef);
+        const nextNum = cSnap.exists() ? cSnap.data().nextId : 1;
+
+        const minimalRecord = {
+          i: nextNum,
+          uid: user.uid,
+          u: fallbackName
+        };
+
+        tx.set(counterRef, { nextId: nextNum + 1 }, { merge: true });
+        tx.set(doc(db, "u", String(nextNum)), minimalRecord);
+        tx.set(mapRef, { i: nextNum });
+
+        return minimalRecord;
+      });
+
+      currentNumId = createdDoc.i;
+      return createdDoc;
+    }
+
+    signInBtn.addEventListener("click", async () => {
+      try {
+        setStatus("Signing in with Google...");
+        await signInWithPopup(auth, provider);
+        setStatus("Signed in.", "ok");
+      } catch (err) {
+        console.error(err);
+        setStatus(err.message || "Sign-in failed.", "err");
+      }
+    });
+
+    signOutBtn.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+        setStatus("Signed out.", "ok");
+      } catch (err) {
+        console.error(err);
+        setStatus(err.message || "Sign-out failed.", "err");
+      }
+    });
+
+    usernameForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser || !currentNumId) return;
+
+      const cleanName = usernameInput.value.trim();
+      if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanName)) {
+        setStatus("Use 3–24 characters (letters, numbers, underscore).", "err");
+        return;
+      }
+
+      try {
+        saveUsernameBtn.disabled = true;
+        await setDoc(doc(db, "u", String(currentNumId)), { u: cleanName }, { merge: true });
+        headerUser.textContent = cleanName;
+        setStatus(`Saved as "${cleanName}" at u/${currentNumId}.`, "ok");
+      } catch (err) {
+        console.error(err);
+        setStatus("Failed to save username.", "err");
+      } finally {
+        saveUsernameBtn.disabled = false;
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        usernameInput.disabled = false;
+        saveUsernameBtn.disabled = false;
+        authStateText.textContent = "Signed in with Google";
+        authSubText.textContent = "Account active — edit your username below.";
+        syncLabel.textContent = "Firestore: Syncing...";
+
+        try {
+          const record = await loadOrCreateMinimalUser(user);
+          usernameInput.value = record.u || "";
+          headerUser.textContent = record.u || "Player";
+          idLabel.textContent = `ID: u/${record.i}`;
+          syncLabel.textContent = "Firestore: Connected";
+        } catch (err) {
+          console.error(err);
+          syncLabel.textContent = "Firestore: Error";
+          setStatus("Check Firestore rules for meta/counters, uidMap, and u.", "err");
+        }
+      } else {
+        currentNumId = null;
+        usernameInput.value = "";
+        usernameInput.disabled = true;
+        saveUsernameBtn.disabled = true;
+        headerUser.textContent = "Guest";
+        authStateText.textContent = "Not signed in";
+        authSubText.textContent = "Sign in with Google to link your account and username.";
+        idLabel.textContent = "ID: —";
+        syncLabel.textContent = "Firestore: Standby";
+      }
+    });
+  </script>
+</body>
+</html>
