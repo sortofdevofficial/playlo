@@ -3,344 +3,553 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Playlu Console</title>
+  <title>Playlu</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
   <style>
     :root {
-      --bg: #060911;
-      --bezel: #0c1220;
-      --panel: #10182b;
-      --panel-2: #17223d;
-      --accent: #7c5cff;
-      --accent-2: #00e5c3;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --line: rgba(148, 163, 184, 0.16);
-      --ok: #34d399;
-      --err: #fb7185;
+      --bg: #0b0d10;
+      --surface: #13171d;
+      --surface-2: #191e26;
+      --line: rgba(255, 255, 255, 0.09);
+      --line-focus: rgba(255, 255, 255, 0.42);
+      --text: #eef1f5;
+      --muted: #8b95a5;
+      --ok: #4ade80;
+      --err: #f87171;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       min-height: 100vh;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.24), transparent 48%),
-        radial-gradient(circle at 50% 100%, rgba(0, 229, 195, 0.08), transparent 45%),
-        var(--bg);
+      background: linear-gradient(180deg, #10141a 0%, #0b0d10 42%, #090b0e 100%);
       color: var(--text);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       display: flex;
       flex-direction: column;
+      -webkit-font-smoothing: antialiased;
     }
 
     /* Top Console Bar */
-    .console-bar {
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.9rem 5%;
-      background: rgba(12, 18, 32, 0.94);
+      padding: 1.15rem 5%;
       border-bottom: 1px solid var(--line);
-      gap: 1rem;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
-      font-weight: 900;
-      font-size: 1.15rem;
-      letter-spacing: 0.14em;
+      gap: 0.6rem;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
-    .led {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      background: var(--accent-2);
-      box-shadow: 0 0 10px var(--accent-2);
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      object-fit: cover;
     }
 
-    .console-nav {
+    .topbar-right {
       display: flex;
-      gap: 0.7rem;
+      align-items: center;
+      gap: 0.75rem;
     }
 
-    .console-btn {
-      background: var(--panel-2);
-      color: var(--text);
+    .clock {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-right: 0.2rem;
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.32rem 0.72rem 0.32rem 0.35rem;
+      border-radius: 999px;
+      background: var(--surface);
       border: 1px solid var(--line);
-      padding: 0.6rem 1.2rem;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+
+    .avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      overflow: hidden;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      transition: background 0.14s, border-color 0.14s;
     }
 
-    .console-btn:hover {
-      background: #1f2e52;
-      border-color: rgba(124, 92, 255, 0.6);
+    .icon-btn:hover {
+      background: var(--surface-2);
+      border-color: var(--line-focus);
     }
 
-    .console-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .console-btn:active { transform: scale(0.97); }
-
-    /* Main Console Stage */
-    .stage {
+    /* Main Console Home */
+    .home {
       flex: 1;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem 5%;
-      gap: 1rem;
+      justify-content: space-between;
+      padding: 1.75rem 5% 4rem;
     }
 
-    .console-shell {
-      width: 100%;
-      max-width: 940px;
-      background: var(--bezel);
-      border: 2px solid rgba(124, 92, 255, 0.42);
-      border-radius: 24px;
-      padding: 1.25rem;
-      box-shadow: 0 0 60px rgba(124, 92, 255, 0.14);
-    }
-
-    .console-screen {
-      min-height: 380px;
-      background: linear-gradient(180deg, #101930 0%, #080c17 100%);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 1.75rem;
+    .shelf {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      gap: 0.95rem;
     }
 
-    .hud-top {
+    .tile-strip {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-size: 0.78rem;
-      letter-spacing: 0.09em;
+      gap: 0.9rem;
+      overflow-x: auto;
+      padding: 0.35rem 0.2rem;
+    }
+
+    .game-tile {
+      flex: 0 0 auto;
+      width: 112px;
+      height: 112px;
+      border-radius: 14px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .game-tile:hover,
+    .game-tile.selected {
+      transform: translateY(-2px);
+      border-color: var(--line-focus);
+      background: var(--surface-2);
+    }
+
+    .game-tile.empty {
+      width: 92px;
+      height: 92px;
+      background: transparent;
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.18);
+      cursor: default;
+    }
+
+    .game-tile.empty:hover {
+      transform: none;
+      border-color: rgba(255, 255, 255, 0.07);
+      background: transparent;
+    }
+
+    .selected-title {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* Selected Game Details */
+    .spotlight {
+      max-width: 540px;
+      margin-top: auto;
+      padding-top: 3.5rem;
+    }
+
+    .category {
+      font-size: 0.75rem;
       text-transform: uppercase;
+      letter-spacing: 0.1em;
       color: var(--muted);
+      margin-bottom: 0.45rem;
     }
 
-    .hud-user {
-      color: var(--accent-2);
-      font-weight: 700;
-    }
-
-    .hud-center {
-      text-align: center;
-      max-width: 520px;
-      margin: 2rem auto;
-    }
-
-    .hud-center h1 {
-      font-size: clamp(2rem, 5vw, 3rem);
+    .spotlight h1 {
+      font-size: clamp(2.25rem, 4.5vw, 3.4rem);
+      font-weight: 600;
       letter-spacing: -0.02em;
-      margin-bottom: 0.65rem;
+      line-height: 1.1;
+      margin-bottom: 0.7rem;
     }
 
-    .hud-center p {
+    .spotlight p {
       color: var(--muted);
-      font-size: 1rem;
+      font-size: 0.98rem;
+      line-height: 1.55;
+      margin-bottom: 1.65rem;
     }
 
-    .hud-bottom {
+    .actions {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-size: 0.82rem;
-      color: var(--muted);
-      border-top: 1px solid var(--line);
-      padding-top: 0.9rem;
+      gap: 0.75rem;
     }
 
-    /* Console Drawers */
-    .drawer {
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.74rem 1.85rem;
+      border-radius: 999px;
+      border: none;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.14s, transform 0.1s;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.72rem 1.25rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-2);
+      border-color: var(--line-focus);
+    }
+
+    /* Settings Modal */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 11, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: none;
+      place-items: center;
+      padding: 1.25rem;
+      z-index: 40;
+    }
+
+    .overlay.open { display: grid; }
+
+    .modal {
       width: 100%;
-      max-width: 940px;
-      background: var(--panel);
+      max-width: 440px;
+      background: var(--surface);
       border: 1px solid var(--line);
       border-radius: 16px;
-      padding: 1.4rem 1.6rem;
+      padding: 1.4rem 1.5rem;
     }
 
-    .drawer.open { display: block; }
-
-    .drawer h2 {
-      font-size: 0.92rem;
-      text-transform: uppercase;
-      letter-spacing: 0.09em;
-      color: var(--muted);
-      margin-bottom: 1rem;
-    }
-
-    .auth-row {
+    .modal-header {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .modal-header h2 {
+      font-size: 1.02rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .block {
       padding-bottom: 1.1rem;
       margin-bottom: 1.1rem;
       border-bottom: 1px solid var(--line);
     }
 
-    .auth-btns {
+    .block:last-of-type {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .block-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.65rem;
+    }
+
+    .account-row {
       display: flex;
-      gap: 0.6rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
       flex-wrap: wrap;
     }
 
+    .account-meta strong {
+      display: block;
+      font-size: 0.94rem;
+      font-weight: 600;
+    }
+
+    .account-meta span {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 0.12rem;
+    }
+
     .btn-google {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
       background: #ffffff;
-      color: #090c14;
+      color: #111317;
       border: none;
-      padding: 0.6rem 1.15rem;
-      border-radius: 10px;
-      font-weight: 700;
+      padding: 0.52rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
       cursor: pointer;
     }
+
+    .btn-google:hover { background: #e6e8ec; }
 
     .btn-out {
       background: transparent;
       color: var(--text);
       border: 1px solid var(--line);
-      padding: 0.6rem 1rem;
-      border-radius: 10px;
-      font-weight: 600;
+      padding: 0.5rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 500;
       cursor: pointer;
     }
 
+    .btn-out:hover { background: var(--surface-2); }
+
     .username-form {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-      align-items: center;
+      gap: 0.55rem;
     }
 
     .username-input {
       flex: 1;
-      min-width: 210px;
-      padding: 0.62rem 0.9rem;
-      border-radius: 10px;
+      padding: 0.56rem 0.8rem;
+      border-radius: 8px;
       border: 1px solid var(--line);
       background: var(--bg);
       color: var(--text);
-      font-size: 0.95rem;
+      font-size: 0.9rem;
     }
 
     .username-input:focus {
-      outline: 2px solid var(--accent);
-      border-color: transparent;
+      outline: none;
+      border-color: var(--line-focus);
     }
 
     .username-input:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
       cursor: not-allowed;
     }
 
-    .sub {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-top: 0.25rem;
+    .btn-save {
+      padding: 0.56rem 1rem;
+      border-radius: 8px;
+      border: none;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-save:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
     .status-msg {
-      margin-top: 0.7rem;
-      font-size: 0.86rem;
+      margin-top: 0.75rem;
+      font-size: 0.82rem;
       color: var(--muted);
-      min-height: 1.2em;
+      min-height: 1.15em;
     }
+
     .status-msg.ok { color: var(--ok); }
     .status-msg.err { color: var(--err); }
 
-    @media (max-width: 640px) {
-      .auth-row { flex-direction: column; align-items: flex-start; }
-      .console-screen { padding: 1.25rem; min-height: 330px; }
+    @media (max-width: 600px) {
+      .spotlight { padding-top: 2.5rem; }
+      .game-tile { width: 98px; height: 98px; }
     }
   </style>
 </head>
 <body>
-  <header class="console-bar">
+  <header class="topbar">
     <div class="brand">
-      <span class="led" aria-hidden="true"></span>
+      <img class="brand-icon" src="favicon.png" alt="Playlu" />
       <span>Playlu</span>
     </div>
-    <nav class="console-nav" aria-label="Console Navigation">
-      <button class="console-btn" id="gamesBtn" aria-expanded="false">Games</button>
-      <button class="console-btn" id="settingsBtn" aria-expanded="false">Settings</button>
-    </nav>
+
+    <div class="topbar-right">
+      <span class="clock" id="clock">--:--</span>
+      <div class="user-chip">
+        <span class="avatar" id="avatarBox">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21a8 8 0 0 0-16 0"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </span>
+        <span id="headerUser">Guest</span>
+      </div>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
-  <main class="stage">
-    <section class="console-shell" aria-label="Console Frame">
-      <div class="console-screen">
-        <div class="hud-top">
-          <span>PLAYLU // SYS</span>
-          <span class="hud-user" id="headerUser">Guest</span>
+  <main class="home">
+    <section class="shelf" aria-label="Games">
+      <div class="tile-strip">
+        <button class="game-tile selected" id="floorTile" aria-label="The Floor">
+          <svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 34h10v-8h10v-8h12"/>
+            <path d="M8 40h32" stroke-opacity="0.35"/>
+            <circle cx="24" cy="14" r="2.8" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+
+        <div class="game-tile empty" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
         </div>
-
-        <div class="hud-center">
-          <h1 id="screenTitle">Playlu</h1>
-          <p id="screenDesc">Open Settings to sign in with Google and set your username, or open Games.</p>
-        </div>
-
-        <div class="hud-bottom">
-          <span id="idLabel">Player #—</span>
-          <span id="syncLabel">Profile: Standby</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Games Drawer -->
-    <section class="drawer" id="gamesDrawer">
-      <h2>Games</h2>
-      <button class="console-btn" id="selectFloorBtn">The Floor</button>
-    </section>
-
-    <!-- Settings Drawer -->
-    <section class="drawer" id="settingsDrawer">
-      <h2>Settings</h2>
-
-      <div class="auth-row">
-        <div>
-          <strong id="authStateText">Not signed in</strong>
-          <p class="sub" id="authSubText">Sign in with Google to link your account and username.</p>
-        </div>
-        <div class="auth-btns">
-          <button class="btn-google" id="signInBtn" type="button">Sign in with Google</button>
-          <button class="btn-out" id="signOutBtn" type="button">Sign out</button>
+        <div class="game-tile empty" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
         </div>
       </div>
+      <div class="selected-title">The Floor</div>
+    </section>
 
-      <form class="username-form" id="usernameForm">
-        <input
-          class="username-input"
-          id="usernameInput"
-          type="text"
-          maxlength="24"
-          placeholder="Username (3–24 letters, numbers, _)"
-          disabled
-        />
-        <button class="console-btn" id="saveUsernameBtn" type="submit" disabled>Save</button>
-      </form>
-
-      <p class="status-msg" id="statusMsg"></p>
+    <section class="spotlight">
+      <div class="category">2D Parkour</div>
+      <h1>The Floor</h1>
+      <p id="gameDesc">Jump across tiles and see where other players fell. Gameplay starts in a later step.</p>
+      <div class="actions">
+        <button class="btn-primary" id="playBtn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 4l15 8-15 8V4z"/>
+          </svg>
+          <span>Play</span>
+        </button>
+        <button class="btn-ghost" id="accountBtn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 20a8 8 0 0 1 16 0"/>
+          </svg>
+          <span>Account</span>
+        </button>
+      </div>
     </section>
   </main>
+
+  <!-- Settings Modal -->
+  <div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="settingsTitle">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Settings</span>
+        </h2>
+        <button class="icon-btn" id="closeSettingsBtn" aria-label="Close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="block">
+        <div class="block-label">Account</div>
+        <div class="account-row">
+          <div class="account-meta">
+            <strong id="authStateText">Not signed in</strong>
+            <span id="authSubText">Sign in with Google to save your username.</span>
+          </div>
+          <div style="display:flex; gap:0.45rem;">
+            <button class="btn-google" id="signInBtn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/>
+              </svg>
+              <span>Sign in</span>
+            </button>
+            <button class="btn-out" id="signOutBtn" type="button" style="display:none;">Sign out</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-label">Username</div>
+        <form class="username-form" id="usernameForm">
+          <input
+            class="username-input"
+            id="usernameInput"
+            type="text"
+            maxlength="24"
+            placeholder="3–24 letters, numbers, _"
+            disabled
+          />
+          <button class="btn-save" id="saveUsernameBtn" type="submit" disabled>Save</button>
+        </form>
+        <p class="status-msg" id="statusMsg"></p>
+      </div>
+    </div>
+  </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
@@ -374,19 +583,25 @@
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
 
-    // DOM refs
-    const gamesBtn = document.getElementById("gamesBtn");
+    // Clock
+    const clockEl = document.getElementById("clock");
+    function updateClock() {
+      const now = new Date();
+      clockEl.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+    updateClock();
+    setInterval(updateClock, 30000);
+
+    // UI elements
     const settingsBtn = document.getElementById("settingsBtn");
-    const gamesDrawer = document.getElementById("gamesDrawer");
-    const settingsDrawer = document.getElementById("settingsDrawer");
-    const selectFloorBtn = document.getElementById("selectFloorBtn");
+    const accountBtn = document.getElementById("accountBtn");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+    const settingsOverlay = document.getElementById("settingsOverlay");
+    const playBtn = document.getElementById("playBtn");
+    const gameDesc = document.getElementById("gameDesc");
 
     const headerUser = document.getElementById("headerUser");
-    const screenTitle = document.getElementById("screenTitle");
-    const screenDesc = document.getElementById("screenDesc");
-    const idLabel = document.getElementById("idLabel");
-    const syncLabel = document.getElementById("syncLabel");
-
+    const avatarBox = document.getElementById("avatarBox");
     const authStateText = document.getElementById("authStateText");
     const authSubText = document.getElementById("authSubText");
     const signInBtn = document.getElementById("signInBtn");
@@ -399,36 +614,28 @@
     let currentUser = null;
     let currentNumId = null;
 
+    function openSettings() { settingsOverlay.classList.add("open"); }
+    function closeSettings() { settingsOverlay.classList.remove("open"); }
+
+    settingsBtn.addEventListener("click", openSettings);
+    accountBtn.addEventListener("click", openSettings);
+    closeSettingsBtn.addEventListener("click", closeSettings);
+    settingsOverlay.addEventListener("click", (e) => {
+      if (e.target === settingsOverlay) closeSettings();
+    });
+
+    playBtn.addEventListener("click", () => {
+      gameDesc.textContent = "The Floor game screen is not added yet. Auth and profile saving are active.";
+    });
+
     function setStatus(text, type = "") {
       statusMsg.textContent = text;
       statusMsg.className = `status-msg ${type}`.trim();
     }
 
-    function toggleDrawer(which) {
-      const openGames = which === "games" && !gamesDrawer.classList.contains("open");
-      const openSettings = which === "settings" && !settingsDrawer.classList.contains("open");
-
-      gamesDrawer.classList.toggle("open", openGames);
-      gamesBtn.classList.toggle("active", openGames);
-      gamesBtn.setAttribute("aria-expanded", String(openGames));
-
-      settingsDrawer.classList.toggle("open", openSettings);
-      settingsBtn.classList.toggle("active", openSettings);
-      settingsBtn.setAttribute("aria-expanded", String(openSettings));
-    }
-
-    gamesBtn.addEventListener("click", () => toggleDrawer("games"));
-    settingsBtn.addEventListener("click", () => toggleDrawer("settings"));
-
-    selectFloorBtn.addEventListener("click", () => {
-      screenTitle.textContent = "The Floor";
-      screenDesc.textContent = "Selected in console menu.";
-      toggleDrawer(null);
-    });
-
-    // Counter at m/c -> { n: nextNum }, profile at u/{numId} -> { i, uid, u }
+    // Counter: m/c -> { n: nextNum }, UID map: um/{uid} -> { i: numId }, User doc: u/{numId} -> { i, uid, u }
     async function loadOrCreateMinimalUser(user) {
-      const mapRef = doc(db, "uidMap", user.uid);
+      const mapRef = doc(db, "um", user.uid);
       const mapSnap = await getDoc(mapRef);
 
       if (mapSnap.exists()) {
@@ -465,7 +672,7 @@
 
     signInBtn.addEventListener("click", async () => {
       try {
-        setStatus("Signing in with Google...");
+        setStatus("Signing in...");
         await signInWithPopup(auth, provider);
         setStatus("Signed in.", "ok");
       } catch (err) {
@@ -498,7 +705,7 @@
         saveUsernameBtn.disabled = true;
         await setDoc(doc(db, "u", String(currentNumId)), { u: cleanName }, { merge: true });
         headerUser.textContent = cleanName;
-        setStatus(`Username saved as "${cleanName}".`, "ok");
+        setStatus("Username saved.", "ok");
       } catch (err) {
         console.error(err);
         setStatus("Failed to save username.", "err");
@@ -510,33 +717,36 @@
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (user) {
+        signInBtn.style.display = "none";
+        signOutBtn.style.display = "inline-flex";
         usernameInput.disabled = false;
         saveUsernameBtn.disabled = false;
-        authStateText.textContent = "Signed in with Google";
-        authSubText.textContent = "Account active — edit your username below.";
-        syncLabel.textContent = "Profile: Syncing...";
+        authStateText.textContent = user.displayName || "Signed in";
+        authSubText.textContent = user.email || "Google account connected";
+
+        if (user.photoURL) {
+          avatarBox.innerHTML = `<img src="${user.photoURL}" alt="" referrerpolicy="no-referrer" />`;
+        }
 
         try {
           const record = await loadOrCreateMinimalUser(user);
           usernameInput.value = record.u || "";
           headerUser.textContent = record.u || "Player";
-          idLabel.textContent = `Player #${record.i}`;
-          syncLabel.textContent = "Profile: Synced";
         } catch (err) {
           console.error(err);
-          syncLabel.textContent = "Profile: Error";
           setStatus("Could not sync profile — check Firestore rules.", "err");
         }
       } else {
         currentNumId = null;
+        signInBtn.style.display = "inline-flex";
+        signOutBtn.style.display = "none";
         usernameInput.value = "";
         usernameInput.disabled = true;
         saveUsernameBtn.disabled = true;
         headerUser.textContent = "Guest";
         authStateText.textContent = "Not signed in";
-        authSubText.textContent = "Sign in with Google to link your account and username.";
-        idLabel.textContent = "Player #—";
-        syncLabel.textContent = "Profile: Standby";
+        authSubText.textContent = "Sign in with Google to save your username.";
+        avatarBox.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`;
       }
     });
   </script>
