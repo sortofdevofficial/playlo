@@ -299,8 +299,8 @@
         </div>
 
         <div class="hud-bottom">
-          <span id="idLabel">ID: —</span>
-          <span id="syncLabel">Firestore: Standby</span>
+          <span id="idLabel">Player #—</span>
+          <span id="syncLabel">Profile: Standby</span>
         </div>
       </div>
     </section>
@@ -426,24 +426,25 @@
       toggleDrawer(null);
     });
 
-    // Minimal doc shape in u/{i}: { i: 1, uid: "...", u: "Player" }
+    // Counter at m/c -> { n: nextNum }, profile at u/{numId} -> { i, uid, u }
     async function loadOrCreateMinimalUser(user) {
       const mapRef = doc(db, "uidMap", user.uid);
       const mapSnap = await getDoc(mapRef);
 
       if (mapSnap.exists()) {
-        currentNumId = mapSnap.data().i;
-        const uSnap = await getDoc(doc(db, "u", String(currentNumId)));
+        const numId = mapSnap.data().i;
+        currentNumId = numId;
+        const uSnap = await getDoc(doc(db, "u", String(numId)));
         if (uSnap.exists()) return uSnap.data();
       }
 
-      const counterRef = doc(db, "meta", "counters");
+      const counterRef = doc(db, "m", "c");
       const fallbackName =
         (user.displayName || "Player").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20) || "Player";
 
       const createdDoc = await runTransaction(db, async (tx) => {
         const cSnap = await tx.get(counterRef);
-        const nextNum = cSnap.exists() ? cSnap.data().nextId : 1;
+        const nextNum = cSnap.exists() ? cSnap.data().n : 1;
 
         const minimalRecord = {
           i: nextNum,
@@ -451,7 +452,7 @@
           u: fallbackName
         };
 
-        tx.set(counterRef, { nextId: nextNum + 1 }, { merge: true });
+        tx.set(counterRef, { n: nextNum + 1 }, { merge: true });
         tx.set(doc(db, "u", String(nextNum)), minimalRecord);
         tx.set(mapRef, { i: nextNum });
 
@@ -497,7 +498,7 @@
         saveUsernameBtn.disabled = true;
         await setDoc(doc(db, "u", String(currentNumId)), { u: cleanName }, { merge: true });
         headerUser.textContent = cleanName;
-        setStatus(`Saved as "${cleanName}" at u/${currentNumId}.`, "ok");
+        setStatus(`Username saved as "${cleanName}".`, "ok");
       } catch (err) {
         console.error(err);
         setStatus("Failed to save username.", "err");
@@ -513,18 +514,18 @@
         saveUsernameBtn.disabled = false;
         authStateText.textContent = "Signed in with Google";
         authSubText.textContent = "Account active — edit your username below.";
-        syncLabel.textContent = "Firestore: Syncing...";
+        syncLabel.textContent = "Profile: Syncing...";
 
         try {
           const record = await loadOrCreateMinimalUser(user);
           usernameInput.value = record.u || "";
           headerUser.textContent = record.u || "Player";
-          idLabel.textContent = `ID: u/${record.i}`;
-          syncLabel.textContent = "Firestore: Connected";
+          idLabel.textContent = `Player #${record.i}`;
+          syncLabel.textContent = "Profile: Synced";
         } catch (err) {
           console.error(err);
-          syncLabel.textContent = "Firestore: Error";
-          setStatus("Check Firestore rules for meta/counters, uidMap, and u.", "err");
+          syncLabel.textContent = "Profile: Error";
+          setStatus("Could not sync profile — check Firestore rules.", "err");
         }
       } else {
         currentNumId = null;
@@ -534,8 +535,8 @@
         headerUser.textContent = "Guest";
         authStateText.textContent = "Not signed in";
         authSubText.textContent = "Sign in with Google to link your account and username.";
-        idLabel.textContent = "ID: —";
-        syncLabel.textContent = "Firestore: Standby";
+        idLabel.textContent = "Player #—";
+        syncLabel.textContent = "Profile: Standby";
       }
     });
   </script>
