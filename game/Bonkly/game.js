@@ -1,8 +1,8 @@
 import*as T from"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 export function mountBonkly(container=document.body){
-const w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
-const sc=new T.Scene();sc.background=new T.Color(0x7dd3fc);sc.fog=new T.FogExp2(0x93c5fd,.013);
-const cam=new T.PerspectiveCamera(62,w()/h(),.1,160),ren=new T.WebGLRenderer({antialias:1});
+const R=210,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
+const sc=new T.Scene();sc.background=new T.Color(0x7dd3fc);sc.fog=new T.FogExp2(0x93c5fd,.0045);
+const cam=new T.PerspectiveCamera(62,w()/h(),.1,340),ren=new T.WebGLRenderer({antialias:1});
 ren.setSize(w(),h());ren.shadowMap.enabled=1;container.innerHTML="";container.appendChild(ren.domElement);
 const hud=document.createElement("div");
 hud.style.cssText="position:fixed;left:14px;bottom:14px;z-index:27;background:#090d16d9;color:#f8fafc;border:1px solid #ffffff24;border-radius:12px;padding:10px 12px;font:600 12px/1.45 system-ui;pointer-events:none;min-width:210px";
@@ -10,19 +10,24 @@ container.appendChild(hud);
 const lvBox=document.createElement("div");
 lvBox.style.cssText="position:fixed;inset:0;z-index:28;display:none;align-items:center;justify-content:center;background:#050811b8;backdrop-filter:blur(6px)";
 container.appendChild(lvBox);
-sc.add(new T.HemisphereLight(0xe0f2fe,0x365314,1.3));
-const sun=new T.DirectionalLight(0xfffbeb,1.5);sun.position.set(16,26,14);sun.castShadow=1;sc.add(sun);
+sc.add(new T.HemisphereLight(0xe0f2fe,0x365314,1.35));
+const sun=new T.DirectionalLight(0xfffbeb,1.5);sun.position.set(60,95,50);sun.castShadow=1;sc.add(sun);
 const M=(c,r=.8)=>new T.MeshStandardMaterial({color:c,roughness:r,flatShading:1});
 const bone=M(0xf5f1e6,.5),shade=M(0xc9c0ab,.65),dark=M(0x070a12,.9),eyeC=new T.MeshBasicMaterial({color:0x38bdf8}),enM=M(0xdc2626,.7),xpM=new T.MeshBasicMaterial({color:0x4ade80});
-const isl=new T.Mesh(new T.CylinderGeometry(42,46,3,18),M(0x78350f,.95));isl.position.y=-1.5;isl.receiveShadow=1;sc.add(isl);
-const gnd=new T.Mesh(new T.CircleGeometry(41.8,24),M(0x65a30d,.9));gnd.rotation.x=-Math.PI/2;gnd.position.y=.01;gnd.receiveShadow=1;sc.add(gnd);
+// Open-world terrain height (gentle slopes + rolling hills, flat-ish spawn center)
+const groundY=(x,z)=>{const d=Math.hypot(x,z),f=Math.min(1,Math.max(0,(d-12)/28));return f*(Math.sin(x*.045)*Math.cos(z*.04)*7.5+Math.sin((x+z)*.025)*5.5+Math.cos(x*.09-z*.08)*2.2);};
+const gGeo=new T.PlaneGeometry(R*2,R*2,72,72);gGeo.rotateX(-Math.PI/2);
+const pos=gGeo.attributes.position,cols=new Float32Array(pos.count*3);
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),y=groundY(x,z);pos.setY(i,y);const k=Math.max(0,Math.min(1,(y+8)/22));cols[i*3]=.22+k*.18;cols[i*3+1]=.48+k*.2;cols[i*3+2]=.1+k*.08;}
+gGeo.setAttribute("color",new T.BufferAttribute(cols,3));gGeo.computeVertexNormals();
+const gnd=new T.Mesh(gGeo,new T.MeshStandardMaterial({vertexColors:1,roughness:.92,flatShading:1}));gnd.receiveShadow=1;sc.add(gnd);
 const solids=[];
-const tree=(x,z,s=1)=>{const g=new T.Group();g.position.set(x,0,z);const tr=new T.Mesh(new T.CylinderGeometry(.25*s,.38*s,1.8*s,5),M(0x5c3a21,.9));tr.position.y=.9*s;tr.castShadow=1;g.add(tr);
-[[2*s,2.3*s,2.5*s,0x166534],[1.55*s,2.1*s,4*s,0x15803d],[1.1*s,1.9*s,5.3*s,0x166534]].forEach(([r,h,y,c])=>{const n=new T.Mesh(new T.ConeGeometry(r,h,6),M(c,.85));n.position.y=y;n.castShadow=1;g.add(n);});sc.add(g);solids.push({x,z,r:.6*s,topY:1.8*s});};
-const rock=(x,z,s=1)=>{const m=new T.Mesh(new T.DodecahedronGeometry(.95*s,0),M(0x64748b,.9));m.scale.set(1.2,.85,1);m.position.set(x,.55*s,z);m.castShadow=1;sc.add(m);solids.push({x,z,r:1*s,topY:1.05*s});};
-for(let i=0;i<24;i++){const a=i/24*6.28,r=36+(i%3)*2;tree(Math.cos(a)*r,Math.sin(a)*r,1.1+(i%3)*.2);}
-[[-11,-10,1.1],[12,-11,1.2],[-14,10,1],[11,13,1.15],[0,-17,1.25],[-19,-2,1]].forEach(([x,z,s])=>tree(x,z,s));
-[[-5,-5,1.1],[6,-4,.95],[-7,5,1.2],[5,6,1],[-14,-13,1.3],[14,9,1.2]].forEach(([x,z,s])=>rock(x,z,s));
+const tree=(x,z,s=1)=>{const y=groundY(x,z),g=new T.Group();g.position.set(x,y,z);const tr=new T.Mesh(new T.CylinderGeometry(.25*s,.38*s,1.8*s,5),M(0x5c3a21,.9));tr.position.y=.9*s;tr.castShadow=1;g.add(tr);
+[[2*s,2.3*s,2.5*s,0x166534],[1.55*s,2.1*s,4*s,0x15803d],[1.1*s,1.9*s,5.3*s,0x166534]].forEach(([r,h,yy,c])=>{const n=new T.Mesh(new T.ConeGeometry(r,h,6),M(c,.85));n.position.y=yy;n.castShadow=1;g.add(n);});sc.add(g);solids.push({x,z,r:.6*s,topY:y+1.8*s});};
+const rock=(x,z,s=1)=>{const y=groundY(x,z),m=new T.Mesh(new T.DodecahedronGeometry(.95*s,0),M(0x64748b,.9));m.scale.set(1.2,.85,1);m.position.set(x,y+.55*s,z);m.castShadow=1;sc.add(m);solids.push({x,z,r:1*s,topY:y+1.05*s});};
+for(let i=0;i<60;i++){const a=i/60*6.28,r=R-18+(i%3)*5;tree(Math.cos(a)*r,Math.sin(a)*r,1.25+(i%3)*.25);}
+for(let i=0;i<75;i++){const a=Math.random()*6.28,r=18+Math.random()*(R-38);tree(Math.cos(a)*r,Math.sin(a)*r,.9+Math.random()*.55);}
+for(let i=0;i<45;i++){const a=Math.random()*6.28,r=10+Math.random()*(R-30);rock(Math.cos(a)*r,Math.sin(a)*r,.85+Math.random()*.8);}
 const root=new T.Group();sc.add(root);
 const hips=new T.Group();hips.position.y=.86;root.add(hips);
 hips.add(new T.Mesh(new T.BoxGeometry(.48,.16,.28),shade));
@@ -54,9 +59,9 @@ addEventListener("mousemove",e=>{if(paused||document.pointerLockElement!==ren.do
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();if(k===" "&&pl.gnd&&!paused){pl.vy=14.5;pl.gnd=0;}keys.add(k);});
 addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 addEventListener("resize",()=>{cam.aspect=w()/h();cam.updateProjectionMatrix();ren.setSize(w(),h());});
-const hitX=()=>{const d=Math.hypot(pl.x,pl.z);if(d>41.3){pl.x=pl.x/d*41.3;pl.z=pl.z/d*41.3;}
+const hitX=()=>{const lim=R-4,d=Math.hypot(pl.x,pl.z);if(d>lim){pl.x=pl.x/d*lim;pl.z=pl.z/d*lim;}
 for(const s of solids){if(pl.y>=s.topY-.14)continue;const dx=pl.x-s.x,dz=pl.z-s.z,dist=Math.hypot(dx,dz)||.001,m=s.r+.42;if(dist<m){pl.x=s.x+dx/dist*m;pl.z=s.z+dz/dist*m;}}};
-const supY=()=>{let y=0;for(const s of solids)if(Math.hypot(pl.x-s.x,pl.z-s.z)<=s.r+.3&&pl.y>=s.topY-.22&&s.topY>y)y=s.topY;return y;};
+const supY=()=>{let y=groundY(pl.x,pl.z);for(const s of solids)if(Math.hypot(pl.x-s.x,pl.z-s.z)<=s.r+.3&&pl.y>=s.topY-.22&&s.topY>y)y=s.topY;return y;};
 const pose=(mv,air,t)=>{
   const w=Math.sin(pl.tk*.65);
   if(air){const up=pl.vy>0,fl=Math.sin(t*9)*.12;spine.rotation.x=up?.18:-.1;spine.rotation.z=w*.08;legL.p.rotation.x=up?-.65:-.18;legR.p.rotation.x=up?-.42:.1;legL.b.rotation.x=up?1:.25;legR.b.rotation.x=up?.72:.18;armL.p.rotation.x=(up?-1.95:-.9)+fl;armR.p.rotation.x=(up?-1.7:-.75)-fl;hips.position.y=.86;return;}
@@ -75,9 +80,9 @@ const openLevelUp=()=>{paused=1;if(document.pointerLockElement)document.exitPoin
   lvBox.innerHTML=`<div style="background:#0f172a;border:1px solid #ffffff2b;border-radius:16px;padding:18px;max-width:440px;width:92%;color:#f8fafc;font:600 13px system-ui"><div style="font-size:16px;font-weight:800;margin-bottom:10px">Level ${pl.lv} · Pick a Tome</div><div style="display:grid;gap:8px">${picks.map(x=>`<button data-k="${x.k}" style="text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #ffffff22;background:#1e293b;color:#f8fafc;cursor:pointer"><div style="font-weight:700">${x.n} (Lv ${pl.tome[x.k]+1})</div><div style="color:#94a3b8;font-size:12px">${x.d}</div></button>`).join("")}</div></div>`;
   lvBox.querySelectorAll("button").forEach(b=>b.onclick=()=>{pl.tome[b.dataset.k]++;lvBox.style.display="none";paused=0;});
 };
-const hurtPl=dmg=>{if(pl.inv>0||paused)return;pl.hp=Math.max(0,pl.hp-dmg);pl.inv=.65;const loss=Math.max(.066,.25-pl.lv*.0017);pl.mom=Math.max(0,pl.mom*(1-loss));if(pl.hp<=0){pl.hp=pl.maxHp;pl.x=0;pl.y=0;pl.z=0;pl.vy=0;pl.mom=0;}};
-const spawnEnemy=()=>{if(enemies.length>=28)return;const a=Math.random()*6.28,dist=18+Math.random()*16;const x=Math.max(-38,Math.min(38,pl.x+Math.cos(a)*dist)),z=Math.max(-38,Math.min(38,pl.z+Math.sin(a)*dist));if(Math.hypot(x,z)>40)return;
-  const m=new T.Mesh(new T.DodecahedronGeometry(.65,0),enM);m.position.set(x,.65,z);m.castShadow=1;sc.add(m);enemies.push({m,hp:22+pl.lv*6,spd:5.8+Math.min(5,pl.lv*.25)});
+const hurtPl=dmg=>{if(pl.inv>0||paused)return;pl.hp=Math.max(0,pl.hp-dmg);pl.inv=.65;const loss=Math.max(.066,.25-pl.lv*.0017);pl.mom=Math.max(0,pl.mom*(1-loss));if(pl.hp<=0){pl.hp=pl.maxHp;pl.x=0;pl.y=groundY(0,0);pl.z=0;pl.vy=0;pl.mom=0;}};
+const spawnEnemy=()=>{if(enemies.length>=36)return;const a=Math.random()*6.28,dist=24+Math.random()*28,lim=R-10;const x=Math.max(-lim,Math.min(lim,pl.x+Math.cos(a)*dist)),z=Math.max(-lim,Math.min(lim,pl.z+Math.sin(a)*dist));if(Math.hypot(x,z)>lim)return;
+  const m=new T.Mesh(new T.DodecahedronGeometry(.65,0),enM);m.position.set(x,groundY(x,z)+.65,z);m.castShadow=1;sc.add(m);enemies.push({m,hp:22+pl.lv*6,spd:5.8+Math.min(5,pl.lv*.25)});
 };
 const throwBones=()=>{
   const count=1+pl.tome.qty,sorted=[...enemies].map(e=>({e,d:Math.hypot(e.m.position.x-pl.x,e.m.position.z-pl.z)})).sort((a,b)=>a.d-b.d);
@@ -85,7 +90,7 @@ const throwBones=()=>{
     const target=sorted[i%Math.max(1,sorted.length)]?.e;
     const ang=target?Math.atan2(target.m.position.x-pl.x,target.m.position.z-pl.z):pl.yaw+(i-(count-1)/2)*.22;
     const bm=new T.Mesh(new T.BoxGeometry(.14,.14,.55),bone);bm.position.set(pl.x,pl.y+1.1,pl.z);sc.add(bm);
-    bones.push({m:bm,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,life:1.35,bounces:1+Math.floor(pl.tome.qty/2),hit:new Set()});
+    bones.push({m:bm,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,life:1.4,bounces:1+Math.floor(pl.tome.qty/2),hit:new Set()});
   }
 };
 let last=performance.now();
@@ -97,32 +102,32 @@ let last=performance.now();
     else pl.mom=Math.max(0,pl.mom-dt*.55);
     hitX();
     const wg=pl.gnd,py=pl.y;pl.vy-=34*dt;pl.y+=pl.vy*dt;const sy=supY();
-    if(pl.vy<=0&&py>=sy-.12&&pl.y<=sy){pl.y=sy;if(!wg)pl.lt=.12;pl.vy=0;pl.gnd=1;}else pl.gnd=0;
+    if(pl.vy<=0&&py>=sy-.35&&pl.y<=sy){pl.y=sy;if(!wg)pl.lt=.12;pl.vy=0;pl.gnd=1;}else pl.gnd=0;
     hitX();pl.lt=Math.max(0,pl.lt-dt);pl.inv=Math.max(0,pl.inv-dt);
     root.position.set(pl.x,pl.y,pl.z);root.rotation.y=pl.yaw;
     pl.sa+=dt;while(pl.sa>=1/5){pl.sa-=1/5;pl.at+=1/5;pl.tk++;pose(mv,!pl.gnd,pl.at);}
-    pl.spawnCd-=dt;if(pl.spawnCd<=0){pl.spawnCd=1.15;spawnEnemy();}
+    pl.spawnCd-=dt;if(pl.spawnCd<=0){pl.spawnCd=1.05;spawnEnemy();}
     pl.atkCd-=dt;if(pl.atkCd<=0){pl.atkCd=Math.max(.22,.85*Math.pow(.84,pl.tome.cd));throwBones();}
-    for(let i=bones.length-1;i>=0;i--){const b=bones[i];b.life-=dt;b.m.position.x+=b.vx*dt;b.m.position.z+=b.vz*dt;b.m.rotation.y+=16*dt;
+    for(let i=bones.length-1;i>=0;i--){const b=bones[i];b.life-=dt;b.m.position.x+=b.vx*dt;b.m.position.z+=b.vz*dt;b.m.position.y=Math.max(b.m.position.y,groundY(b.m.position.x,b.m.position.z)+.9);b.m.rotation.y+=16*dt;
       for(let j=enemies.length-1;j>=0;j--){const e=enemies[j];if(b.hit.has(e))continue;
-        if(Math.hypot(e.m.position.x-b.m.position.x,e.m.position.z-b.m.position.z)<1.15){b.hit.add(e);e.hp-=14*dmgMult();
-          if(e.hp<=0){const om=new T.Mesh(new T.OctahedronGeometry(.26,0),xpM);om.position.set(e.m.position.x,.5,e.m.position.z);sc.add(om);orbs.push({m:om,v:8+pl.lv*2});sc.remove(e.m);enemies.splice(j,1);pl.kills++;}
+        if(Math.hypot(e.m.position.x-b.m.position.x,e.m.position.z-b.m.position.z)<1.2){b.hit.add(e);e.hp-=14*dmgMult();
+          if(e.hp<=0){const om=new T.Mesh(new T.OctahedronGeometry(.26,0),xpM);om.position.set(e.m.position.x,groundY(e.m.position.x,e.m.position.z)+.5,e.m.position.z);sc.add(om);orbs.push({m:om,v:8+pl.lv*2});sc.remove(e.m);enemies.splice(j,1);pl.kills++;}
           else if(b.bounces>0){b.bounces--;const a=Math.random()*6.28;b.vx=Math.cos(a)*26;b.vz=Math.sin(a)*26;}
         }
       }
       if(b.life<=0){sc.remove(b.m);bones.splice(i,1);}
     }
     for(let i=enemies.length-1;i>=0;i--){const e=enemies[i],dx=pl.x-e.m.position.x,dz=pl.z-e.m.position.z,dist=Math.hypot(dx,dz)||.001;
-      e.m.position.x+=dx/dist*e.spd*dt;e.m.position.z+=dz/dist*e.spd*dt;
-      if(dist<1.05&&Math.abs(pl.y-e.m.position.y)<1.2)hurtPl(12);
+      e.m.position.x+=dx/dist*e.spd*dt;e.m.position.z+=dz/dist*e.spd*dt;e.m.position.y=groundY(e.m.position.x,e.m.position.z)+.65;
+      if(dist<1.05&&Math.abs(pl.y-e.m.position.y)<1.4)hurtPl(12);
     }
     for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],dx=pl.x-o.m.position.x,dz=pl.z-o.m.position.z,dist=Math.hypot(dx,dz)||.001;
-      if(dist<8.5){o.m.position.x+=dx/dist*18*dt;o.m.position.z+=dz/dist*18*dt;}
+      if(dist<8.5){o.m.position.x+=dx/dist*18*dt;o.m.position.z+=dz/dist*18*dt;o.m.position.y=groundY(o.m.position.x,o.m.position.z)+.5;}
       if(dist<1.1){pl.xp+=o.v;sc.remove(o.m);orbs.splice(i,1);if(pl.xp>=pl.xpReq){pl.xp-=pl.xpReq;pl.lv++;pl.xpReq=Math.round(pl.xpReq*1.3);openLevelUp();}}
     }
     hud.innerHTML=`HP ${Math.ceil(pl.hp)}/${pl.maxHp} · LV ${pl.lv} (${pl.xp}/${pl.xpReq} XP)<br>Spd ${spdMult().toFixed(2)}x · DMG ${dmgMult().toFixed(2)}x · Kills ${pl.kills}<br><span style="color:#94a3b8">Agi ${pl.tome.agi} · Cd ${pl.tome.cd} · Qty ${pl.tome.qty} · Dmg ${pl.tome.dmg}</span>`;
   }
-  const hCam=Math.cos(cPitch)*9.2;cam.position.set(pl.x+Math.sin(cYaw)*hCam,pl.y+1.35+Math.sin(cPitch)*9.2,pl.z+Math.cos(cYaw)*hCam);cam.lookAt(pl.x,pl.y+1.25,pl.z);
+  const hCam=Math.cos(cPitch)*9.2;cam.position.set(pl.x+Math.sin(cYaw)*hCam,Math.max(pl.y+1.35+Math.sin(cPitch)*9.2,groundY(pl.x+Math.sin(cYaw)*hCam,pl.z+Math.cos(cYaw)*hCam)+1.2),pl.z+Math.cos(cYaw)*hCam);cam.lookAt(pl.x,pl.y+1.25,pl.z);
   ren.render(sc,cam);requestAnimationFrame(loop);
 })(last);
 }
