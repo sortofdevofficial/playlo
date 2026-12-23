@@ -1,20 +1,23 @@
 import*as T from"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-const M=(c,r=.2,o={})=>new T.MeshStandardMaterial({color:c,roughness:r,flatShading:1,...o});
-const jelly=M(0x22c55e,.15,{transparent:1,opacity:.84}),shine=M(0x4ade80,.1,{transparent:1,opacity:.65}),coreM=M(0xecfccb,.25);
-const wM=new T.MeshBasicMaterial({color:0xffffff}),pM=new T.MeshBasicMaterial({color:0x090d16});
-const eye=(g,x,y,z)=>{const e=new T.Mesh(new T.SphereGeometry(.12,6,6),wM);e.position.set(x,y,z);const p=new T.Mesh(new T.SphereGeometry(.055,6,6),pM);p.position.set(x*.98,y,z+.09);g.add(e,p);};
+const tex=()=>{const c=document.createElement("canvas");c.width=c.height=16;const x=c.getContext("2d");
+  for(let y=0;y<16;y++)for(let i=0;i<16;i++){const v=((i*73+y*137)^((i+y)*29))&15;x.fillStyle=v<4?"#15803d":v<11?"#22c55e":"#4ade80";x.fillRect(i,y,1,1);}
+  const t=new T.CanvasTexture(c);t.magFilter=t.minFilter=T.NearestFilter;return t;
+};
 export function createBlobby(){
-  const b=new T.Group(),torso=new T.Group(),head=new T.Group();
-  head.position.y=.48;torso.add(head);b.add(torso);
-  const base=new T.Mesh(new T.DodecahedronGeometry(.56,1),jelly);base.scale.set(1.15,.85,1.1);base.castShadow=1;torso.add(base);
-  const cap=new T.Mesh(new T.DodecahedronGeometry(.44,1),shine);cap.scale.set(1,.95,1);head.add(cap);
-  const core=new T.Mesh(new T.OctahedronGeometry(.22,0),coreM);core.position.y=.05;head.add(core);
-  eye(head,-.18,.08,.38);eye(head,.18,.08,.38);
+  const mesh=new T.Group();
+  const slimy=new T.MeshStandardMaterial({color:0x22c55e,map:tex(),transparent:1,opacity:.72,roughness:.22,metalness:.05,flatShading:1,depthWrite:0});
+  const eyeM=new T.MeshBasicMaterial({color:0x090d16});
+  const torso=new T.Mesh(new T.SphereGeometry(.56,10,8),slimy);torso.scale.set(1.08,.82,1.02);torso.position.y=.12;torso.castShadow=1;mesh.add(torso);
+  const head=new T.Group();head.position.set(0,.48,0);
+  const dome=new T.Mesh(new T.SphereGeometry(.42,10,8),slimy);dome.scale.set(1,.88,.96);dome.castShadow=1;head.add(dome);
+  [-.16,.16].forEach(ex=>{const e=new T.Mesh(new T.BoxGeometry(.09,.12,.08),eyeM);e.position.set(ex,.04,.37);head.add(e);});
+  mesh.add(head);
   const tent=[];
-  [[-.45,-.05,.15],[.45,-.05,.15],[-.25,-.15,-.38],[.25,-.15,-.38]].forEach(([x,y,z])=>{
-    const piv=new T.Group();piv.position.set(x,y,z);
-    const seg=new T.Mesh(new T.CylinderGeometry(.09,.04,.34,5),jelly);seg.position.y=-.16;seg.castShadow=1;
-    piv.add(seg);b.add(piv);tent.push({piv,bx:x,by:y,bz:z,vx:0,vy:0,vz:0});
+  [[-.38,-.1,.18],[.38,-.1,.18],[-.32,-.1,-.24],[.32,-.1,-.24]].forEach(([tx,ty,tz])=>{
+    const piv=new T.Group();piv.position.set(tx,ty,tz);
+    const seg1=new T.Mesh(new T.BoxGeometry(.16,.34,.16),slimy);seg1.position.y=-.16;seg1.castShadow=1;
+    const seg2=new T.Mesh(new T.BoxGeometry(.12,.26,.12),slimy);seg2.position.y=-.42;seg2.castShadow=1;
+    piv.add(seg1,seg2);mesh.add(piv);tent.push({piv,seg1,seg2});
   });
-  return{mesh:b,torso,head,tent,hv:{x:0,y:0,z:0}};
+  return{mesh,torso,head,tent,hv:{x:0,y:0,z:0}};
 }
