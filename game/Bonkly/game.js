@@ -2,42 +2,50 @@ import*as T from"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.j
 import{createCalcium}from"./models/calcium.js";
 import{createLoggy}from"./models/loggy.js";
 import{createBlobby}from"./models/blobby.js";
+import{createGolem}from"./models/stonegolem.js";
 import{createTree}from"./models/tree.js";
 import{createRock}from"./models/rock.js";
 
 export function mountBonkly(container=document.body){
-const R=210,S=72,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
+const R=210,S=72,PX=.55,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
 const sc=new T.Scene();sc.background=new T.Color(0x60a5fa);sc.fog=new T.FogExp2(0x93c5fd,.0038);
-const cam=new T.PerspectiveCamera(62,w()/h(),.1,360),ren=new T.WebGLRenderer({antialias:1,powerPreference:"high-performance"});
-ren.setSize(w(),h());ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
-ren.shadowMap.enabled=1;ren.shadowMap.type=T.PCFSoftShadowMap;
-ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.08;
+const cam=new T.PerspectiveCamera(62,w()/h(),.1,360),ren=new T.WebGLRenderer({antialias:0,powerPreference:"high-performance"});
+const setSize=()=>{ren.setPixelRatio(1);ren.setSize(Math.max(1,(w()*PX)|0),Math.max(1,(h()*PX)|0),false);ren.domElement.style.cssText="width:100%;height:100%;display:block;image-rendering:pixelated";};
+setSize();ren.shadowMap.enabled=1;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.1;
 container.innerHTML="";container.appendChild(ren.domElement);
 
 const css=(el,s)=>el.style.cssText=s;
-const timerHud=document.createElement("div"),hud=document.createElement("div"),sideHud=document.createElement("div"),lvBox=document.createElement("div"),promptHud=document.createElement("div");
+const timerHud=document.createElement("div"),bossHud=document.createElement("div"),hud=document.createElement("div"),sideHud=document.createElement("div"),lvBox=document.createElement("div"),promptHud=document.createElement("div");
 css(timerHud,"position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:27;background:#090d16d9;color:#f8fafc;border:1px solid #ffffff28;border-radius:999px;padding:6px 18px;font:800 17px/1.1 system-ui;letter-spacing:.05em;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 8px 24px #0006;display:flex;align-items:center;gap:10px");
+css(bossHud,"position:fixed;top:98px;left:50%;transform:translateX(-50%);z-index:27;display:none;width:min(420px,86vw);background:#090d16e6;color:#f8fafc;border:1px solid #f59e0b66;border-radius:12px;padding:8px 12px;font:700 12px/1.2 system-ui;pointer-events:none;box-shadow:0 10px 26px #0008");
 css(hud,"position:fixed;left:14px;bottom:14px;z-index:27;background:#090d16df;color:#f8fafc;border:1px solid #ffffff24;border-radius:14px;padding:11px 13px;font:600 12px/1.4 system-ui;pointer-events:none;min-width:236px;backdrop-filter:blur(8px);box-shadow:0 10px 28px #0006");
 css(sideHud,"position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:27;background:#090d16d9;color:#f8fafc;border:1px solid #ffffff22;border-radius:14px;padding:10px 12px;font:600 11px/1.35 system-ui;pointer-events:none;min-width:155px;max-height:70vh;overflow:hidden;backdrop-filter:blur(8px);box-shadow:0 10px 28px #0006");
 css(promptHud,"position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:27;display:none;background:#090d16e6;color:#fde047;border:1px solid #fde04766;border-radius:999px;padding:7px 16px;font:700 12px/1 system-ui;pointer-events:none;box-shadow:0 8px 20px #0008");
 css(lvBox,"position:fixed;inset:0;z-index:28;display:none;align-items:center;justify-content:center;background:#050811b8;backdrop-filter:blur(6px)");
-container.append(timerHud,hud,sideHud,promptHud,lvBox);
+container.append(timerHud,bossHud,hud,sideHud,promptHud,lvBox);
 
 sc.add(new T.HemisphereLight(0xe0f2fe,0x365314,1.45));
-const sun=new T.DirectionalLight(0xfffbeb,1.85);sun.position.set(70,110,60);sun.castShadow=1;
+const sun=new T.DirectionalLight(0xfffbeb,1.9);sun.position.set(70,110,60);sun.castShadow=1;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;
 const scCam=sun.shadow.camera;scCam.near=10;scCam.far=260;scCam.left=scCam.bottom=-95;scCam.right=scCam.top=95;sc.add(sun);
-const rim=new T.DirectionalLight(0x38bdf8,.55);rim.position.set(-60,40,-55);sc.add(rim);
+sc.add(new T.DirectionalLight(0x38bdf8,.55).translateX(-60).translateY(40).translateZ(-55));
 
 const xpM=new T.MeshBasicMaterial({color:0x4ade80}),hpBgM=new T.MeshBasicMaterial({color:0x0f172a,side:T.DoubleSide}),hpFgM=new T.MeshBasicMaterial({color:0xef4444,side:T.DoubleSide}),bossFgM=new T.MeshBasicMaterial({color:0xf59e0b,side:T.DoubleSide});
 const M=(c,r=.65,m=.05)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,flatShading:1});
 
+// Pixelated grass canvas texture for terrain
+const makeGrassTex=()=>{const cv=document.createElement("canvas");cv.width=cv.height=32;const ctx=cv.getContext("2d");
+  for(let y=0;y<32;y++)for(let x=0;x<32;x++){const n=((x*374761393+y*668265263)^((x+y)*1442695041))>>>0,v=n%100;
+    ctx.fillStyle=v<18?"#166534":v<42?"#15803d":v<76?"#22c55e":"#4ade80";ctx.fillRect(x,y,1,1);}
+  const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(36,36);tx.magFilter=tx.minFilter=T.NearestFilter;return tx;
+};
 const hRaw=(x,z)=>{const d=Math.hypot(x,z),f=Math.min(1,Math.max(0,(d-12)/28));return f*(Math.sin(x*.045)*Math.cos(z*.04)*7.5+Math.sin((x+z)*.025)*5.5+Math.cos(x*.09-z*.08)*2.2);};
 const gGeo=new T.PlaneGeometry(R*2,R*2,S,S);gGeo.rotateX(-Math.PI/2);
 const pos=gGeo.attributes.position,cols=new Float32Array(pos.count*3),H=new Float32Array((S+1)*(S+1));
-for(let iz=0;iz<=S;iz++)for(let ix=0;ix<=S;ix++){const i=iz*(S+1)+ix,x=pos.getX(i),z=pos.getZ(i),y=hRaw(x,z);H[i]=y;pos.setY(i,y);const k=Math.max(0,Math.min(1,(y+8)/22));cols[i*3]=.2+k*.18;cols[i*3+1]=.46+k*.22;cols[i*3+2]=.1+k*.08;}
+for(let iz=0;iz<=S;iz++)for(let ix=0;ix<=S;ix++){const i=iz*(S+1)+ix,x=pos.getX(i),z=pos.getZ(i),y=hRaw(x,z);H[i]=y;pos.setY(i,y);const k=Math.max(0,Math.min(1,(y+8)/22));cols[i*3]=.78+k*.22;cols[i*3+1]=.85+k*.15;cols[i*3+2]=.75+k*.18;}
 gGeo.setAttribute("color",new T.BufferAttribute(cols,3));gGeo.computeVertexNormals();
-const gnd=new T.Mesh(gGeo,new T.MeshStandardMaterial({vertexColors:1,roughness:.88,metalness:.04,flatShading:1}));gnd.receiveShadow=1;sc.add(gnd);
+const gnd=new T.Mesh(gGeo,new T.MeshStandardMaterial({map:makeGrassTex(),vertexColors:1,roughness:.9,metalness:.04,flatShading:1}));gnd.receiveShadow=1;sc.add(gnd);
 const groundY=(x,z)=>{const gx=Math.max(0,Math.min(S-1e-4,(x+R)/(R*2)*S)),gz=Math.max(0,Math.min(S-1e-4,(z+R)/(R*2)*S)),ix=gx|0,iz=gz|0,fx=gx-ix,fz=gz-iz,i=iz*(S+1)+ix;return H[i]*(1-fx)*(1-fz)+H[i+1]*fx*(1-fz)+H[i+S+1]*(1-fx)*fz+H[i+S+2]*fx*fz;};
 
 const solids=[];
@@ -53,9 +61,8 @@ const base=new T.Mesh(new T.CylinderGeometry(2.2,2.6,.4,8),M(0x334155,.7,.2));ba
 [[-1.3,-1.3],[1.3,-1.3],[-1.3,1.3],[1.3,1.3]].forEach(([px,pz])=>{const pil=new T.Mesh(new T.BoxGeometry(.35,2.2,.35),M(0x475569,.75,.15));pil.position.set(px,1.1,pz);pil.castShadow=1;shrine.add(pil);});
 const crystal=new T.Mesh(new T.OctahedronGeometry(.55,0),new T.MeshStandardMaterial({color:0xf59e0b,emissive:0xd97706,emissiveIntensity:.65,roughness:.2,flatShading:1}));
 crystal.position.y=1.4;crystal.castShadow=1;shrine.add(crystal);sc.add(shrine);
-let bossActive=0;
 
-// Ground Chests (open with Cash)
+// Ground Chests
 const chests=[],chestWood=M(0x92400e,.7,.1),chestTrim=M(0xfacc15,.35,.6);
 const spawnChest=(x,z)=>{const y=groundY(x,z),g=new T.Group();g.position.set(x,y,z);
   const box=new T.Mesh(new T.BoxGeometry(1.1,.75,.85),chestWood);box.position.y=.38;box.castShadow=1;box.receiveShadow=1;
@@ -65,23 +72,10 @@ const spawnChest=(x,z)=>{const y=groundY(x,z),g=new T.Group();g.position.set(x,y
 };
 for(let i=0;i<16;i++){const a=Math.random()*6.28,r=16+Math.random()*(R-45);spawnChest(Math.cos(a)*r,Math.sin(a)*r);}
 
-// Stone Golem Boss builder
-const createGolem=()=>{const g=new T.Group(),st=M(0x475569,.82,.15),crk=M(0x1e293b,.9,.1),glow=new T.MeshStandardMaterial({color:0xf97316,emissive:0xea580c,emissiveIntensity:.8,roughness:.3,flatShading:1});
-  const torso=new T.Mesh(new T.DodecahedronGeometry(1.55,1),st);torso.scale.set(1.2,1.15,.95);torso.position.y=2.3;torso.castShadow=1;g.add(torso);
-  const core=new T.Mesh(new T.OctahedronGeometry(.52,0),glow);core.position.set(0,2.35,1.25);g.add(core);
-  const head=new T.Mesh(new T.BoxGeometry(1.15,.95,1.05),st);head.position.set(0,3.85,.35);head.castShadow=1;g.add(head);
-  [-.28,.28].forEach(ex=>{const eye=new T.Mesh(new T.BoxGeometry(.22,.14,.12),glow);eye.position.set(ex,3.88,.88);g.add(eye);});
-  const armL=new T.Group();armL.position.set(-2.15,2.9,0);const aL=new T.Mesh(new T.BoxGeometry(.85,2.2,.85),crk);aL.position.y=-.9;aL.castShadow=1;armL.add(aL);
-  const armR=new T.Group();armR.position.set(2.15,2.9,0);const aR=new T.Mesh(new T.BoxGeometry(.85,2.2,.85),crk);aR.position.y=-.9;aR.castShadow=1;armR.add(aR);
-  const legL=new T.Mesh(new T.BoxGeometry(.75,1.25,.85),crk);legL.position.set(-.65,.62,0);legL.castShadow=1;
-  const legR=new T.Mesh(new T.BoxGeometry(.75,1.25,.85),crk);legR.position.set(.65,.62,0);legR.castShadow=1;
-  g.add(head,armL,armR,legL,legR);return{g,armL,armR};
-};
-
 const rig=createCalcium();sc.add(rig.root);
 const {root,hips,spine,legL,legR,armL,armR,boneMat}=rig;
-const pl={x:0,y:groundY(0,0),z:0,vy:0,spd:14,yaw:0,at:0,sa:0,gnd:1,lt:0,tk:0,hp:100,maxHp:100,xp:0,xpReq:25,lv:1,cash:0,inv:0,kills:0,atkCd:0,spawnCd:0,time:0,taken:{},tome:{agi:0,cd:0,qty:0,dmg:0,regen:0}};
-const enemies=[],bones=[],orbs=[];let cYaw=0,cPitch=.4,paused=0;const keys=new Set();
+const pl={x:0,y:groundY(0,0),z:0,vy:0,vx:0,vz:0,spd:14,yaw:0,at:0,sa:0,gnd:1,lt:0,tk:0,slide:0,hp:100,maxHp:100,xp:0,xpReq:25,lv:1,cash:0,inv:0,kills:0,atkCd:0,spawnCd:0,time:0,taken:{},tome:{agi:0,cd:0,qty:0,dmg:0,regen:0}};
+const enemies=[],bones=[],orbs=[];let cYaw=0,cPitch=.4,paused=0,bossRef=null;const keys=new Set();
 const fmtTime=s=>{const t=Math.max(0,Math.floor(s)),d=Math.floor(t/86400),h=Math.floor((t%86400)/3600),m=Math.floor((t%3600)/60),sec=t%60;
   const mm=String(m).padStart(2,"0"),ss=String(sec).padStart(2,"0");
   return d>0?`${d}d ${String(h).padStart(2,"0")}:${mm}:${ss}`:h>0?`${String(h).padStart(2,"0")}:${mm}:${ss}`:`${mm}:${ss}`;
@@ -90,11 +84,12 @@ const fmtTime=s=>{const t=Math.max(0,Math.floor(s)),d=Math.floor(t/86400),h=Math
 const makeHpBar=(yOff,wBar=1.15,mat=hpFgM)=>{const g=new T.Group();g.position.y=yOff;const bg=new T.Mesh(new T.PlaneGeometry(wBar,.16),hpBgM),fg=new T.Mesh(new T.PlaneGeometry(wBar-.06,.1),mat);fg.position.z=.01;g.add(bg,fg);return{g,fg,wBar};};
 const setHp=(e,pct)=>{const p=Math.max(0,pct);e.hpBar.fg.scale.x=Math.max(.001,p);e.hpBar.fg.position.x=-(1-p)*((e.hpBar.wBar-.06)/2);};
 
-const spawnBoss=()=>{if(bossActive)return;bossActive=1;
+const spawnBoss=()=>{if(bossRef)return;
   const bx=sx,bz=sz-6,gr=createGolem(),rootE=new T.Group();rootE.add(gr.g);
   const hpBar=makeHpBar(4.8,2.4,bossFgM);rootE.add(hpBar.g);
   const maxHp=420+pl.lv*45;rootE.position.set(bx,groundY(bx,bz),bz);sc.add(rootE);
-  enemies.push({type:"boss",m:rootE,body:gr.g,golem:gr,hpBar,hp:maxHp,maxHp,spd:6.4,ph:0,reward:160});
+  bossRef={type:"boss",m:rootE,body:gr.g,golem:gr,hpBar,hp:maxHp,maxHp,spd:6.4,ph:0,reward:160};
+  enemies.push(bossRef);
 };
 
 const openChest=(c)=>{if(c.opened||pl.cash<c.cost)return;pl.cash-=c.cost;c.opened=1;c.lid.rotation.x=-1.15;
@@ -105,20 +100,22 @@ const openChest=(c)=>{if(c.opened||pl.cash<c.cost)return;pl.cash-=c.cost;c.opene
 ren.domElement.onclick=()=>{if(!paused)ren.domElement.requestPointerLock?.()};
 addEventListener("mousemove",e=>{if(paused||document.pointerLockElement!==ren.domElement)return;cYaw-=e.movementX*.0034;cPitch=Math.max(.08,Math.min(1.25,cPitch+e.movementY*.0034));});
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+  if(e.ctrlKey||k==="control")pl.slide=1;
   if(k===" "&&pl.gnd&&!paused){pl.vy=14.5;pl.gnd=0;}
   if(k==="e"&&!paused){
-    if(!bossActive&&Math.hypot(pl.x-sx,pl.z-sz)<4.2)spawnBoss();
+    if(!bossRef&&Math.hypot(pl.x-sx,pl.z-sz)<4.2)spawnBoss();
     for(const c of chests)if(!c.opened&&Math.hypot(pl.x-c.x,pl.z-c.z)<3.2)openChest(c);
   }
   keys.add(k);
 });
-addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
-addEventListener("resize",()=>{cam.aspect=w()/h();cam.updateProjectionMatrix();ren.setSize(w(),h());});
+addEventListener("keyup",e=>{const k=e.key.toLowerCase();if(!e.ctrlKey||k==="control")pl.slide=0;keys.delete(k);});
+addEventListener("resize",()=>{cam.aspect=w()/h();cam.updateProjectionMatrix();setSize();});
 
 const hitX=()=>{const lim=R-4,d=Math.hypot(pl.x,pl.z);if(d>lim){pl.x=pl.x/d*lim;pl.z=pl.z/d*lim;}
 for(const s of solids){if(pl.y>=s.topY-.14)continue;const dx=pl.x-s.x,dz=pl.z-s.z,dist=Math.hypot(dx,dz)||.001,m=s.r+.42;if(dist<m){pl.x=s.x+dx/dist*m;pl.z=s.z+dz/dist*m;}}};
 const supY=()=>{let y=groundY(pl.x,pl.z);for(const s of solids)if(Math.hypot(pl.x-s.x,pl.z-s.z)<=s.r+.3&&pl.y>=s.topY-.28&&s.topY>y)y=s.topY;return y;};
 const pose=(mv,air,t)=>{const wv=Math.sin(pl.tk*.65);
+if(pl.slide&&!air){hips.position.y=.52;spine.rotation.x=.55;legL.p.rotation.x=-1.05;legR.p.rotation.x=.35;legL.b.rotation.x=1.2;legR.b.rotation.x=.4;armL.p.rotation.x=.45;armR.p.rotation.x=-.45;return;}
 if(air){const up=pl.vy>0,fl=Math.sin(t*9)*.12;spine.rotation.x=up?.18:-.1;spine.rotation.z=wv*.08;legL.p.rotation.x=up?-.65:-.18;legR.p.rotation.x=up?-.42:.1;legL.b.rotation.x=up?1:.25;legR.b.rotation.x=up?.72:.18;armL.p.rotation.x=(up?-1.95:-.9)+fl;armR.p.rotation.x=(up?-1.7:-.75)-fl;hips.position.y=.86;return;}
 if(pl.lt>0){hips.position.y=.76;spine.rotation.x=.18;legL.p.rotation.x=legR.p.rotation.x=-.28;legL.b.rotation.x=legR.b.rotation.x=.62;armL.p.rotation.x=armR.p.rotation.x=-.35;return;}
 if(mv){const ph=t*6,s=Math.sin(ph),c=Math.cos(ph);hips.position.y=.86+Math.abs(s)*.05;spine.rotation.x=.1+Math.abs(c)*.035;spine.rotation.z=s*.06+wv*.02;legL.p.rotation.x=s*.62;legR.p.rotation.x=-s*.62;legL.b.rotation.x=Math.max(0,-c*.72);legR.b.rotation.x=Math.max(0,c*.72);armL.p.rotation.x=-s*.65;armR.p.rotation.x=s*.65;}
@@ -147,7 +144,7 @@ const spawnEnemy=()=>{
   enemies.push({type:isLoggy?"loggy":"blobby",m:rootE,body,blobRig,hpBar,hp:maxHp,maxHp,spd:(isLoggy?7.2:5.2)+Math.min(5,pl.time/45),ph:Math.random()*6.28,px:x,pz:z,reward:isLoggy?8:11});
 };
 
-const hurtPl=dmg=>{if(pl.inv>0||paused)return;pl.hp=Math.max(0,pl.hp-dmg);pl.inv=.65;if(pl.hp<=0){pl.hp=pl.maxHp;pl.x=0;pl.z=0;pl.y=groundY(0,0);pl.vy=0;}};
+const hurtPl=dmg=>{if(pl.inv>0||paused)return;pl.hp=Math.max(0,pl.hp-dmg);pl.inv=.65;if(pl.hp<=0){pl.hp=pl.maxHp;pl.x=0;pl.z=0;pl.y=groundY(0,0);pl.vy=0;pl.vx=0;pl.vz=0;}};
 const throwBones=()=>{const count=1+Math.floor(pl.tome.qty),sorted=[...enemies].map(e=>({e,d:Math.hypot(e.m.position.x-pl.x,e.m.position.z-pl.z)})).sort((a,b)=>a.d-b.d);
 for(let i=0;i<count;i++){const target=sorted[i%Math.max(1,sorted.length)]?.e,ang=target?Math.atan2(target.m.position.x-pl.x,target.m.position.z-pl.z):pl.yaw+(i-(count-1)/2)*.22,bm=new T.Mesh(new T.BoxGeometry(.14,.14,.55),boneMat);bm.position.set(pl.x,pl.y+1.1,pl.z);sc.add(bm);bones.push({m:bm,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,life:1.4,bounces:1+Math.floor(pl.tome.qty/2),hit:new Set()});}};
 
@@ -158,20 +155,28 @@ let last=performance.now();
     pl.time+=dt;
     if(pl.tome.regen>0&&pl.hp<pl.maxHp)pl.hp=Math.min(pl.maxHp,pl.hp+pl.tome.regen*dt);
     let f=0,r=0;if(keys.has("w")||keys.has("arrowup"))f++;if(keys.has("s")||keys.has("arrowdown"))f--;if(keys.has("d")||keys.has("arrowright"))r++;if(keys.has("a")||keys.has("arrowleft"))r--;
-    const len=Math.hypot(f,r),mv=len>0,s=Math.sin(cYaw),c=Math.cos(cYaw);
-    // Flat speed (no movement/speed multiplier scaling)
-    const moveSpd=pl.spd*(1+pl.tome.agi);
-    if(mv){const mx=(-s*f+c*r)/len,mz=(-c*f-s*r)/len;pl.x+=mx*moveSpd*dt;pl.z+=mz*moveSpd*dt;pl.yaw=Math.atan2(mx,mz);}
+    const len=Math.hypot(f,r),mv=len>0,s=Math.sin(cYaw),c=Math.cos(cYaw),moveSpd=pl.spd*(1+pl.tome.agi);
+    // Terrain slope gradient for downhill sliding
+    const eps=.6,gx=(groundY(pl.x+eps,pl.z)-groundY(pl.x-eps,pl.z))/(eps*2),gz=(groundY(pl.x,pl.z+eps)-groundY(pl.x,pl.z-eps))/(eps*2);
+    if(pl.slide){
+      if(mv){const mx=(-s*f+c*r)/len,mz=(-c*f-s*r)/len;pl.vx+=(mx*moveSpd*1.35-pl.vx)*Math.min(1,dt*4);pl.vz+=(mz*moveSpd*1.35-pl.vz)*Math.min(1,dt*4);pl.yaw=Math.atan2(pl.vx,pl.vz);}
+      pl.vx-=gx*24*dt;pl.vz-=gz*24*dt;
+      const damp=Math.pow(.55,dt);pl.vx*=damp;pl.vz*=damp;
+      pl.x+=pl.vx*dt;pl.z+=pl.vz*dt;
+      if(Math.hypot(pl.vx,pl.vz)>.5)pl.yaw=Math.atan2(pl.vx,pl.vz);
+    }else{
+      pl.vx=0;pl.vz=0;
+      if(mv){const mx=(-s*f+c*r)/len,mz=(-c*f-s*r)/len;pl.x+=mx*moveSpd*dt;pl.z+=mz*moveSpd*dt;pl.yaw=Math.atan2(mx,mz);}
+    }
     hitX();
     const wg=pl.gnd,sy=supY();pl.vy-=34*dt;pl.y+=pl.vy*dt;
     if(pl.y<=sy){pl.y=sy;if(!wg)pl.lt=.12;pl.vy=0;pl.gnd=1;}else pl.gnd=0;
     hitX();pl.lt=Math.max(0,pl.lt-dt);pl.inv=Math.max(0,pl.inv-dt);
     root.position.set(pl.x,pl.y,pl.z);root.rotation.y=pl.yaw;
-    pl.sa+=dt;while(pl.sa>=1/5){pl.sa-=1/5;pl.at+=1/5;pl.tk++;pose(mv,!pl.gnd,pl.at);}
+    pl.sa+=dt;while(pl.sa>=1/5){pl.sa-=1/5;pl.at+=1/5;pl.tk++;pose(mv||pl.slide,!pl.gnd,pl.at);}
 
-    // Nearby prompt for Boss Shrine or Chests
     let pr="";
-    if(!bossActive&&Math.hypot(pl.x-sx,pl.z-sz)<4.2)pr="Press E · Summon Stone Golem";
+    if(!bossRef&&Math.hypot(pl.x-sx,pl.z-sz)<4.2)pr="Press E · Summon Stone Golem";
     for(const c of chests)if(!c.opened&&Math.hypot(pl.x-c.x,pl.z-c.z)<3.2)pr=`Press E · Open Chest ($${c.cost} Cash)`;
     promptHud.style.display=pr?"block":"none";promptHud.textContent=pr;
 
@@ -185,7 +190,7 @@ let last=performance.now();
         if(Math.hypot(e.m.position.x-b.m.position.x,e.m.position.z-b.m.position.z)<radHit){b.hit.add(e);e.hp-=boneDmg;
           if(e.hp<=0){
             pl.cash+=e.reward;
-            if(e.type==="boss"){bossActive=0;for(let k=0;k<8;k++){const om=new T.Mesh(new T.OctahedronGeometry(.3,0),xpM);om.position.set(e.m.position.x+(Math.random()-.5)*3,groundY(e.m.position.x,e.m.position.z)+.6,e.m.position.z+(Math.random()-.5)*3);sc.add(om);orbs.push({m:om,v:15+pl.lv*3});}}
+            if(e.type==="boss"){bossRef=null;for(let k=0;k<8;k++){const om=new T.Mesh(new T.OctahedronGeometry(.3,0),xpM);om.position.set(e.m.position.x+(Math.random()-.5)*3,groundY(e.m.position.x,e.m.position.z)+.6,e.m.position.z+(Math.random()-.5)*3);sc.add(om);orbs.push({m:om,v:15+pl.lv*3});}}
             else{const om=new T.Mesh(new T.OctahedronGeometry(.26,0),xpM);om.position.set(e.m.position.x,groundY(e.m.position.x,e.m.position.z)+.5,e.m.position.z);sc.add(om);orbs.push({m:om,v:8+pl.lv*2});}
             sc.remove(e.m);enemies.splice(j,1);pl.kills++;
           }else{
@@ -224,9 +229,15 @@ let last=performance.now();
       if(dist<1.1){pl.xp+=o.v;sc.remove(o.m);orbs.splice(i,1);if(pl.xp>=pl.xpReq){pl.xp-=pl.xpReq;pl.lv++;pl.xpReq=Math.round(pl.xpReq*1.3);openLevelUp();}}
     }
 
+    if(bossRef){
+      bossHud.style.display="block";
+      const bp=Math.max(0,Math.min(100,bossRef.hp/bossRef.maxHp*100));
+      bossHud.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:5px;color:#fcd34d"><span>STONE GOLEM</span><span>${Math.ceil(bossRef.hp)}/${bossRef.maxHp}</span></div><div style="height:8px;background:#ffffff1c;border-radius:99px;overflow:hidden"><div style="height:100%;width:${bp}%;background:linear-gradient(90deg,#ea580c,#facc15)"></div></div>`;
+    }else bossHud.style.display="none";
+
     const hpPct=Math.max(0,Math.min(100,pl.hp/pl.maxHp*100)),xpPct=Math.max(0,Math.min(100,pl.xp/pl.xpReq*100));
     timerHud.innerHTML=`<span>${fmtTime(pl.time)}</span><span style="font-size:11px;font-weight:700;color:#94a3b8;padding:2px 8px;border-radius:999px;background:#ffffff14">${enemies.length} enemies</span>`;
-    hud.innerHTML=`<div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:3px"><span>HP ${Math.ceil(pl.hp)}/${pl.maxHp} (+${pl.tome.regen.toFixed(1)}/s)</span><span style="color:#fde047">$${pl.cash} Cash</span></div><div style="height:6px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#f87171)"></div></div><div style="height:5px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${xpPct}%;background:linear-gradient(90deg,#22c55e,#4ade80)"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1"><span>LV ${pl.lv}</span><span>Kills ${pl.kills}</span><span>${bossActive?"BOSS ACTIVE":"Shrine Ready"}</span></div>`;
+    hud.innerHTML=`<div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:3px"><span>HP ${Math.ceil(pl.hp)}/${pl.maxHp} (+${pl.tome.regen.toFixed(1)}/s)</span><span style="color:#fde047">$${pl.cash} Cash</span></div><div style="height:6px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#f87171)"></div></div><div style="height:5px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${xpPct}%;background:linear-gradient(90deg,#22c55e,#4ade80)"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1"><span>LV ${pl.lv}</span><span>Kills ${pl.kills}</span><span>${pl.slide?"SLIDING":bossRef?"BOSS ACTIVE":"Shrine Ready"}</span></div>`;
     const entries=Object.entries(pl.taken);
     sideHud.innerHTML=`<div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:6px">Upgrades (${entries.reduce((a,[,n])=>a+n,0)})</div>`+(entries.length?entries.map(([k,n])=>{const col=rarities.find(r=>k.startsWith(r.n+" "))?.c||"#e2e8f0";return`<div style="display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-top:1px solid #ffffff12;color:${col}"><span>${k.replace(/^\w+\s/,"")}</span><b>x${n}</b></div>`;}).join(""):`<div style="color:#64748b">None yet</div>`);
   }
