@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Playlu</title><link rel="icon" href="favicon.png"/><style>
 :root{--bg:#090b0f;--sf:#12161f;--sf2:#1a202c;--ln:rgba(255,255,255,.11);--lnf:rgba(255,255,255,.45);--tx:#f1f5f9;--mt:#8b95a5;--ok:#4ade80;--er:#f87171;--px:clamp(1rem,4vw,4rem)}
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:text;user-select:text}
 html,body{min-height:100dvh;background:radial-gradient(circle at 20% 0%,#182030,#090b0f 60%);color:var(--tx);font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column}
 header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.8rem var(--px);border-bottom:1px solid var(--ln);background:rgba(9,11,15,.72);backdrop-filter:blur(10px);z-index:25}
 .brand{display:flex;align-items:center;gap:.55rem;font-weight:800;font-size:.95rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
@@ -65,7 +65,7 @@ input:disabled{opacity:.45}
 </header>
 <main id="lobby">
   <div class="shelf">
-    <button class="tile" id="gtb" type="button"><span class="thumb"><img src="/thumbnail/Bonkly.png" alt="Bonkly"/></span><span class="tname">Bonkly</span></button>
+    <button class="tile" id="gtb" type="button"><span class="thumb"><img id="thImg" src="/thumbnail/Bonkly.png" alt="Bonkly"/></span><span class="tname">Bonkly</span></button>
     <div class="slot">+ Soon</div>
   </div>
   <section class="hero">
