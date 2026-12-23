@@ -7,7 +7,7 @@ import{createTree}from"./models/tree.js";
 import{createRock}from"./models/rock.js";
 
 export function mountBonkly(container=document.body){
-const R=210,S=72,PX=.55,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
+const R=210,S=72,PX=.85,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
 const sc=new T.Scene();sc.background=new T.Color(0x60a5fa);sc.fog=new T.FogExp2(0x93c5fd,.0038);
 const cam=new T.PerspectiveCamera(62,w()/h(),.1,360),ren=new T.WebGLRenderer({antialias:0,powerPreference:"high-performance"});
 const setSize=()=>{ren.setPixelRatio(1);ren.setSize(Math.max(1,(w()*PX)|0),Math.max(1,(h()*PX)|0),false);ren.domElement.style.cssText="width:100%;height:100%;display:block;image-rendering:pixelated";};
@@ -32,13 +32,15 @@ const scCam=sun.shadow.camera;scCam.near=10;scCam.far=260;scCam.left=scCam.botto
 sc.add(new T.DirectionalLight(0x38bdf8,.55).translateX(-60).translateY(40).translateZ(-55));
 
 const xpM=new T.MeshBasicMaterial({color:0x4ade80}),hpBgM=new T.MeshBasicMaterial({color:0x0f172a,side:T.DoubleSide}),hpFgM=new T.MeshBasicMaterial({color:0xef4444,side:T.DoubleSide}),bossFgM=new T.MeshBasicMaterial({color:0xf59e0b,side:T.DoubleSide});
+const outM=new T.MeshBasicMaterial({color:0x090d16,side:T.BackSide});
+const addOutline=(rootObj,scale=1.08)=>{rootObj.traverse(o=>{if(o.isMesh&&!o.userData.noOut){const hl=new T.Mesh(o.geometry,outM);hl.scale.setScalar(scale);hl.userData.noOut=1;o.add(hl);}});};
 const M=(c,r=.65,m=.05)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,flatShading:1});
 
-// Pixelated grass canvas texture for terrain
-const makeGrassTex=()=>{const cv=document.createElement("canvas");cv.width=cv.height=32;const ctx=cv.getContext("2d");
-  for(let y=0;y<32;y++)for(let x=0;x<32;x++){const n=((x*374761393+y*668265263)^((x+y)*1442695041))>>>0,v=n%100;
-    ctx.fillStyle=v<18?"#166534":v<42?"#15803d":v<76?"#22c55e":"#4ade80";ctx.fillRect(x,y,1,1);}
-  const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(36,36);tx.magFilter=tx.minFilter=T.NearestFilter;return tx;
+// Finer grass texture so terrain isn't overly blocky
+const makeGrassTex=()=>{const cv=document.createElement("canvas");cv.width=cv.height=64;const ctx=cv.getContext("2d");
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){const n=((x*374761393+y*668265263)^((x+y)*1442695041))>>>0,v=n%100;
+    ctx.fillStyle=v<16?"#166534":v<42?"#15803d":v<76?"#22c55e":"#4ade80";ctx.fillRect(x,y,1,1);}
+  const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(18,18);tx.magFilter=T.LinearFilter;tx.minFilter=T.LinearMipmapLinearFilter;return tx;
 };
 const hRaw=(x,z)=>{const d=Math.hypot(x,z),f=Math.min(1,Math.max(0,(d-12)/28));return f*(Math.sin(x*.045)*Math.cos(z*.04)*7.5+Math.sin((x+z)*.025)*5.5+Math.cos(x*.09-z*.08)*2.2);};
 const gGeo=new T.PlaneGeometry(R*2,R*2,S,S);gGeo.rotateX(-Math.PI/2);
@@ -72,20 +74,25 @@ const spawnChest=(x,z)=>{const y=groundY(x,z),g=new T.Group();g.position.set(x,y
 };
 for(let i=0;i<16;i++){const a=Math.random()*6.28,r=16+Math.random()*(R-45);spawnChest(Math.cos(a)*r,Math.sin(a)*r);}
 
-const rig=createCalcium();sc.add(rig.root);
+const rig=createCalcium();addOutline(rig.root,1.07);sc.add(rig.root);
 const {root,hips,spine,legL,legR,armL,armR,boneMat}=rig;
 const pl={x:0,y:groundY(0,0),z:0,vy:0,vx:0,vz:0,spd:14,yaw:0,at:0,sa:0,gnd:1,lt:0,tk:0,slide:0,hp:100,maxHp:100,xp:0,xpReq:25,lv:1,cash:0,inv:0,kills:0,atkCd:0,spawnCd:0,time:0,taken:{},tome:{agi:0,cd:0,qty:0,dmg:0,regen:0}};
-const enemies=[],bones=[],orbs=[];let cYaw=0,cPitch=.4,paused=0,bossRef=null;const keys=new Set();
+const enemies=[],dying=[],bones=[],orbs=[];let cYaw=0,cPitch=.4,paused=0,bossRef=null;const keys=new Set();
 const fmtTime=s=>{const t=Math.max(0,Math.floor(s)),d=Math.floor(t/86400),h=Math.floor((t%86400)/3600),m=Math.floor((t%3600)/60),sec=t%60;
   const mm=String(m).padStart(2,"0"),ss=String(sec).padStart(2,"0");
   return d>0?`${d}d ${String(h).padStart(2,"0")}:${mm}:${ss}`:h>0?`${String(h).padStart(2,"0")}:${mm}:${ss}`:`${mm}:${ss}`;
 };
 
-const makeHpBar=(yOff,wBar=1.15,mat=hpFgM)=>{const g=new T.Group();g.position.y=yOff;const bg=new T.Mesh(new T.PlaneGeometry(wBar,.16),hpBgM),fg=new T.Mesh(new T.PlaneGeometry(wBar-.06,.1),mat);fg.position.z=.01;g.add(bg,fg);return{g,fg,wBar};};
+const makeHpBar=(yOff,wBar=1.15,mat=hpFgM)=>{const g=new T.Group();g.position.y=yOff;const bg=new T.Mesh(new T.PlaneGeometry(wBar,.16),hpBgM),fg=new T.Mesh(new T.PlaneGeometry(wBar-.06,.1),mat);bg.userData.noOut=fg.userData.noOut=1;fg.position.z=.01;g.add(bg,fg);return{g,fg,wBar};};
 const setHp=(e,pct)=>{const p=Math.max(0,pct);e.hpBar.fg.scale.x=Math.max(.001,p);e.hpBar.fg.position.x=-(1-p)*((e.hpBar.wBar-.06)/2);};
 
+const startDeath=(e,hitAngle=0)=>{
+  e.m.remove(e.hpBar.g);
+  dying.push({m:e.m,type:e.type,reward:e.reward,lv:pl.lv,t:0,dur:e.type==="boss"?.85:.42,vx:Math.sin(hitAngle)*8,vy:e.type==="boss"?11:8.5,vz:Math.cos(hitAngle)*8,rx:(Math.random()-.5)*14,rz:(Math.random()-.5)*14});
+};
+
 const spawnBoss=()=>{if(bossRef)return;
-  const bx=sx,bz=sz-6,gr=createGolem(),rootE=new T.Group();rootE.add(gr.g);
+  const bx=sx,bz=sz-6,gr=createGolem(),rootE=new T.Group();rootE.add(gr.g);addOutline(rootE,1.06);
   const hpBar=makeHpBar(4.8,2.4,bossFgM);rootE.add(hpBar.g);
   const maxHp=420+pl.lv*45;rootE.position.set(bx,groundY(bx,bz),bz);sc.add(rootE);
   bossRef={type:"boss",m:rootE,body:gr.g,golem:gr,hpBar,hp:maxHp,maxHp,spd:6.4,ph:0,reward:160};
@@ -138,6 +145,7 @@ const spawnEnemy=()=>{
   let body=null,blobRig=null;
   if(isLoggy){body=createLoggy();rootE.add(body);}
   else{blobRig=createBlobby();body=blobRig.mesh;rootE.add(body);}
+  addOutline(rootE,1.08);
   const hpBar=makeHpBar(isLoggy?1.15:1.45);rootE.add(hpBar.g);
   const maxHp=(isLoggy?26:34)+pl.lv*6+Math.floor(pl.time/25)*8;
   rootE.position.set(x,groundY(x,z)+(isLoggy?.45:.62),z);sc.add(rootE);
@@ -156,18 +164,12 @@ let last=performance.now();
     if(pl.tome.regen>0&&pl.hp<pl.maxHp)pl.hp=Math.min(pl.maxHp,pl.hp+pl.tome.regen*dt);
     let f=0,r=0;if(keys.has("w")||keys.has("arrowup"))f++;if(keys.has("s")||keys.has("arrowdown"))f--;if(keys.has("d")||keys.has("arrowright"))r++;if(keys.has("a")||keys.has("arrowleft"))r--;
     const len=Math.hypot(f,r),mv=len>0,s=Math.sin(cYaw),c=Math.cos(cYaw),moveSpd=pl.spd*(1+pl.tome.agi);
-    // Terrain slope gradient for downhill sliding
     const eps=.6,gx=(groundY(pl.x+eps,pl.z)-groundY(pl.x-eps,pl.z))/(eps*2),gz=(groundY(pl.x,pl.z+eps)-groundY(pl.x,pl.z-eps))/(eps*2);
     if(pl.slide){
       if(mv){const mx=(-s*f+c*r)/len,mz=(-c*f-s*r)/len;pl.vx+=(mx*moveSpd*1.35-pl.vx)*Math.min(1,dt*4);pl.vz+=(mz*moveSpd*1.35-pl.vz)*Math.min(1,dt*4);pl.yaw=Math.atan2(pl.vx,pl.vz);}
-      pl.vx-=gx*24*dt;pl.vz-=gz*24*dt;
-      const damp=Math.pow(.55,dt);pl.vx*=damp;pl.vz*=damp;
-      pl.x+=pl.vx*dt;pl.z+=pl.vz*dt;
-      if(Math.hypot(pl.vx,pl.vz)>.5)pl.yaw=Math.atan2(pl.vx,pl.vz);
-    }else{
-      pl.vx=0;pl.vz=0;
-      if(mv){const mx=(-s*f+c*r)/len,mz=(-c*f-s*r)/len;pl.x+=mx*moveSpd*dt;pl.z+=mz*moveSpd*dt;pl.yaw=Math.atan2(mx,mz);}
-    }
+      pl.vx-=gx*24*dt;pl.vz-=gz*24*dt;const damp=Math.pow(.55,dt);pl.vx*=damp;pl.vz*=damp;
+      pl.x+=pl.vx*dt;pl.z+=pl.vz*dt;if(Math.hypot(pl.vx,pl.vz)>.5)pl.yaw=Math.atan2(pl.vx,pl.vz);
+    }else{pl.vx=0;pl.vz=0;if(mv){const mx=(-s*f+c*r)/len,mz=(-c*f-s*r)/len;pl.x+=mx*moveSpd*dt;pl.z+=mz*moveSpd*dt;pl.yaw=Math.atan2(mx,mz);}}
     hitX();
     const wg=pl.gnd,sy=supY();pl.vy-=34*dt;pl.y+=pl.vy*dt;
     if(pl.y<=sy){pl.y=sy;if(!wg)pl.lt=.12;pl.vy=0;pl.gnd=1;}else pl.gnd=0;
@@ -189,10 +191,8 @@ let last=performance.now();
         const radHit=e.type==="boss"?2.4:1.25;
         if(Math.hypot(e.m.position.x-b.m.position.x,e.m.position.z-b.m.position.z)<radHit){b.hit.add(e);e.hp-=boneDmg;
           if(e.hp<=0){
-            pl.cash+=e.reward;
-            if(e.type==="boss"){bossRef=null;for(let k=0;k<8;k++){const om=new T.Mesh(new T.OctahedronGeometry(.3,0),xpM);om.position.set(e.m.position.x+(Math.random()-.5)*3,groundY(e.m.position.x,e.m.position.z)+.6,e.m.position.z+(Math.random()-.5)*3);sc.add(om);orbs.push({m:om,v:15+pl.lv*3});}}
-            else{const om=new T.Mesh(new T.OctahedronGeometry(.26,0),xpM);om.position.set(e.m.position.x,groundY(e.m.position.x,e.m.position.z)+.5,e.m.position.z);sc.add(om);orbs.push({m:om,v:8+pl.lv*2});}
-            sc.remove(e.m);enemies.splice(j,1);pl.kills++;
+            if(e.type==="boss")bossRef=null;
+            startDeath(e,Math.atan2(b.vx,b.vz));enemies.splice(j,1);
           }else{
             setHp(e,e.hp/e.maxHp);
             if(e.blobRig)e.blobRig.hv.y+=4.5;
@@ -203,11 +203,24 @@ let last=performance.now();
       if(b.life<=0){sc.remove(b.m);bones.splice(i,1);}
     }
 
+    // Megabonk-style pop/launch + squash collapse death animation
+    for(let i=dying.length-1;i>=0;i--){const d=dying[i];d.t+=dt;const p=Math.min(1,d.t/d.dur);
+      d.vy-=28*dt;d.m.position.x+=d.vx*dt;d.m.position.z+=d.vz*dt;d.m.position.y=Math.max(groundY(d.m.position.x,d.m.position.z),d.m.position.y+d.vy*dt);
+      d.m.rotation.x+=d.rx*dt;d.m.rotation.z+=d.rz*dt;
+      const scK=Math.max(.001,1-p*p);d.m.scale.set(scK*(1+Math.sin(p*Math.PI)*.25),scK*(1-p*.45),scK*(1+Math.sin(p*Math.PI)*.25));
+      if(d.t>=d.dur){
+        pl.cash+=d.reward;pl.kills++;
+        const n=d.type==="boss"?8:1;
+        for(let k=0;k<n;k++){const om=new T.Mesh(new T.OctahedronGeometry(d.type==="boss"?.3:.26,0),xpM);om.position.set(d.m.position.x+(n>1?(Math.random()-.5)*3:0),groundY(d.m.position.x,d.m.position.z)+.5,d.m.position.z+(n>1?(Math.random()-.5)*3:0));sc.add(om);orbs.push({m:om,v:(d.type==="boss"?15:8)+d.lv*2});}
+        sc.remove(d.m);dying.splice(i,1);
+      }
+    }
+
     for(let i=enemies.length-1;i>=0;i--){const e=enemies[i],dx=pl.x-e.m.position.x,dz=pl.z-e.m.position.z,dist=Math.hypot(dx,dz)||.001;
       const nx=e.m.position.x+dx/dist*e.spd*dt,nz=e.m.position.z+dz/dist*e.spd*dt;
       const vx=(nx-e.px)/Math.max(1e-4,dt),vz=(nz-e.pz)/Math.max(1e-4,dt);e.px=nx;e.pz=nz;
       e.m.position.x=nx;e.m.position.z=nz;e.body.rotation.y=Math.atan2(dx,dz);
-      if(e.type==="boss"){e.ph+=dt*4;e.m.position.y=groundY(nx,nz);e.golem.armL.rotation.x=Math.sin(e.ph)*.65;e.golem.armR.rotation.x=-Math.sin(e.ph)*.65;}
+      if(e.type==="boss"){e.ph+=dt;e.m.position.y=groundY(nx,nz);e.golem.update?.(e.ph,true);}
       else if(e.type==="loggy"){e.m.position.y=groundY(nx,nz)+.45;e.body.rotation.x+=e.spd*dt*1.5;}
       else{
         e.ph+=dt*8.5;const hop=Math.max(0,Math.sin(e.ph)),sq=1+Math.cos(e.ph)*.25;
