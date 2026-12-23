@@ -1,4 +1,10 @@
 import*as T from"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import{createCalcium}from"./models/calcium.js";
+import{createLoggy}from"./models/loggy.js";
+import{createBlobby}from"./models/blobby.js";
+import{createTree}from"./models/tree.js";
+import{createRock}from"./models/rock.js";
+
 export function mountBonkly(container=document.body){
 const R=210,S=72,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
 const sc=new T.Scene();sc.background=new T.Color(0x7dd3fc);sc.fog=new T.FogExp2(0x93c5fd,.0045);
@@ -15,13 +21,9 @@ container.append(timerHud,hud,lvBox);
 
 sc.add(new T.HemisphereLight(0xe0f2fe,0x365314,1.35));
 const sun=new T.DirectionalLight(0xfffbeb,1.5);sun.position.set(60,95,50);sun.castShadow=1;sc.add(sun);
-const M=(c,r=.8,o={})=>new T.MeshStandardMaterial({color:c,roughness:r,flatShading:1,...o});
-const bone=M(0xf5f1e6,.45),shade=M(0xc9c0ab,.6),dark=M(0x070a12,.9),eyeC=new T.MeshBasicMaterial({color:0x38bdf8}),xpM=new T.MeshBasicMaterial({color:0x4ade80});
-const barkM=M(0x7c4a24,.9),barkEndM=M(0xd6b385,.8),mossM=M(0x3f6212,.9),twigM=M(0x4a2e16,.9);
-const blobM=M(0x22c55e,.25,{transparent:1,opacity:.86}),blobCoreM=M(0x86efac,.3),whiteM=new T.MeshBasicMaterial({color:0xffffff}),pupilM=new T.MeshBasicMaterial({color:0x0f172a});
-const hpBgM=new T.MeshBasicMaterial({color:0x0f172a,side:T.DoubleSide}),hpFgM=new T.MeshBasicMaterial({color:0xef4444,side:T.DoubleSide});
+const xpM=new T.MeshBasicMaterial({color:0x4ade80}),hpBgM=new T.MeshBasicMaterial({color:0x0f172a,side:T.DoubleSide}),hpFgM=new T.MeshBasicMaterial({color:0xef4444,side:T.DoubleSide});
 
-// Height-grid terrain + exact bilinear sampling (prevents sinking)
+// Height-grid terrain + exact bilinear sampling (no sinking)
 const hRaw=(x,z)=>{const d=Math.hypot(x,z),f=Math.min(1,Math.max(0,(d-12)/28));return f*(Math.sin(x*.045)*Math.cos(z*.04)*7.5+Math.sin((x+z)*.025)*5.5+Math.cos(x*.09-z*.08)*2.2);};
 const gGeo=new T.PlaneGeometry(R*2,R*2,S,S);gGeo.rotateX(-Math.PI/2);
 const pos=gGeo.attributes.position,cols=new Float32Array(pos.count*3),H=new Float32Array((S+1)*(S+1));
@@ -31,33 +33,14 @@ const gnd=new T.Mesh(gGeo,new T.MeshStandardMaterial({vertexColors:1,roughness:.
 const groundY=(x,z)=>{const gx=Math.max(0,Math.min(S-1e-4,(x+R)/(R*2)*S)),gz=Math.max(0,Math.min(S-1e-4,(z+R)/(R*2)*S)),ix=gx|0,iz=gz|0,fx=gx-ix,fz=gz-iz,i=iz*(S+1)+ix;return H[i]*(1-fx)*(1-fz)+H[i+1]*fx*(1-fz)+H[i+S+1]*(1-fx)*fz+H[i+S+2]*fx*fz;};
 
 const solids=[];
-const tree=(x,z,s=1)=>{const y=groundY(x,z),g=new T.Group();g.position.set(x,y,z);const tr=new T.Mesh(new T.CylinderGeometry(.25*s,.38*s,1.8*s,5),M(0x5c3a21,.9));tr.position.y=.9*s;tr.castShadow=1;g.add(tr);[[2*s,2.3*s,2.5*s,0x166534],[1.55*s,2.1*s,4*s,0x15803d],[1.1*s,1.9*s,5.3*s,0x166534]].forEach(([r,hh,yy,c])=>{const n=new T.Mesh(new T.ConeGeometry(r,hh,6),M(c,.85));n.position.y=yy;n.castShadow=1;g.add(n);});sc.add(g);solids.push({x,z,r:.6*s,topY:y+1.8*s});};
-const rock=(x,z,s=1)=>{const y=groundY(x,z),m=new T.Mesh(new T.DodecahedronGeometry(.95*s,0),M(0x64748b,.9));m.scale.set(1.2,.85,1);m.position.set(x,y+.55*s,z);m.castShadow=1;sc.add(m);solids.push({x,z,r:1*s,topY:y+1.05*s});};
-for(let i=0;i<60;i++){const a=i/60*6.28,r=R-18+(i%3)*5;tree(Math.cos(a)*r,Math.sin(a)*r,1.25+(i%3)*.25);}
-for(let i=0;i<75;i++){const a=Math.random()*6.28,r=18+Math.random()*(R-38);tree(Math.cos(a)*r,Math.sin(a)*r,.9+Math.random()*.55);}
-for(let i=0;i<45;i++){const a=Math.random()*6.28,r=10+Math.random()*(R-30);rock(Math.cos(a)*r,Math.sin(a)*r,.85+Math.random()*.8);}
+const addTree=(x,z,s=1)=>{const y=groundY(x,z),o=createTree(s);o.mesh.position.set(x,y,z);sc.add(o.mesh);solids.push({x,z,r:o.r,topY:y+o.h});};
+const addRock=(x,z,s=1)=>{const y=groundY(x,z),o=createRock(s);o.mesh.position.set(x,y+o.yOff,z);sc.add(o.mesh);solids.push({x,z,r:o.r,topY:y+o.h});};
+for(let i=0;i<60;i++){const a=i/60*6.28,r=R-18+(i%3)*5;addTree(Math.cos(a)*r,Math.sin(a)*r,1.25+(i%3)*.25);}
+for(let i=0;i<75;i++){const a=Math.random()*6.28,r=18+Math.random()*(R-38);addTree(Math.cos(a)*r,Math.sin(a)*r,.9+Math.random()*.55);}
+for(let i=0;i<45;i++){const a=Math.random()*6.28,r=10+Math.random()*(R-30);addRock(Math.cos(a)*r,Math.sin(a)*r,.85+Math.random()*.8);}
 
-// Improved Calcium Rig
-const root=new T.Group(),hips=new T.Group(),spine=new T.Group(),skull=new T.Group();
-hips.position.y=.86;root.add(hips);spine.position.y=.12;hips.add(spine);skull.position.y=.9;spine.add(skull);sc.add(root);
-hips.add(new T.Mesh(new T.BoxGeometry(.48,.16,.28),shade));
-const spCol=new T.Mesh(new T.CylinderGeometry(.05,.065,.7,5),shade);spCol.position.y=.35;spine.add(spCol);
-const clav=new T.Mesh(new T.BoxGeometry(.64,.06,.12),bone);clav.position.y=.62;clav.castShadow=1;spine.add(clav);
-for(let i=0;i<4;i++){const rib=new T.Mesh(new T.BoxGeometry(.52-i*.05,.052,.32-i*.03),bone);rib.position.y=.52-i*.105;rib.castShadow=1;spine.add(rib);}
-const cr=new T.Mesh(new T.DodecahedronGeometry(.27,0),bone);cr.scale.set(.95,1.02,1.1);cr.position.y=.08;cr.castShadow=1;skull.add(cr);
-const br=new T.Mesh(new T.BoxGeometry(.36,.065,.14),shade);br.position.set(0,.12,.21);skull.add(br);
-const ck=new T.Mesh(new T.BoxGeometry(.38,.1,.16),bone);ck.position.set(0,-.02,.19);skull.add(ck);
-const jaw=new T.Mesh(new T.BoxGeometry(.25,.1,.2),shade);jaw.position.set(0,-.2,.11);jaw.castShadow=1;skull.add(jaw);
-const mth=new T.Mesh(new T.BoxGeometry(.22,.055,.04),dark);mth.position.set(0,-.115,.24);skull.add(mth);
-const ns=new T.Mesh(new T.ConeGeometry(.045,.09,3),dark);ns.rotation.x=Math.PI;ns.position.set(0,-.01,.265);skull.add(ns);
-[-1,1].forEach(s=>{const sk=new T.Mesh(new T.BoxGeometry(.115,.115,.07),dark);sk.position.set(s*.105,.045,.235);sk.rotation.z=-s*.14;skull.add(sk);const pp=new T.Mesh(new T.BoxGeometry(.035,.035,.03),eyeC);pp.position.set(s*.105,.045,.272);skull.add(pp);});
-for(let i=-2;i<=2;i++){const t=new T.Mesh(new T.BoxGeometry(.032,.048,.025),bone);t.position.set(i*.042,-.115,.262);skull.add(t);}
-const limb=(len,leg)=>{const p=new T.Group(),jt=new T.Mesh(new T.SphereGeometry(.055,6,6),shade),u=new T.Mesh(new T.CylinderGeometry(.048,.036,len*.48,5),bone);u.position.y=-len*.24;u.castShadow=1;
-const b=new T.Group();b.position.y=-len*.5;const kj=new T.Mesh(new T.SphereGeometry(.046,6,6),shade),l=new T.Mesh(new T.CylinderGeometry(.038,.03,len*.48,5),bone);l.position.y=-len*.24;l.castShadow=1;b.add(kj,l);
-if(leg){const f=new T.Mesh(new T.BoxGeometry(.12,.065,.26),bone);f.position.set(0,-len*.5,.07);f.castShadow=1;b.add(f);}p.add(jt,u,b);return{p,b};};
-const legL=limb(.78,1),legR=limb(.78,1);legL.p.position.set(-.16,-.05,0);legR.p.position.set(.16,-.05,0);hips.add(legL.p,legR.p);
-const armL=limb(.6,0),armR=limb(.6,0);armL.p.position.set(-.36,.58,0);armR.p.position.set(.36,.58,0);spine.add(armL.p,armR.p);
-
+const rig=createCalcium();sc.add(rig.root);
+const {root,hips,spine,legL,legR,armL,armR,boneMat}=rig;
 const pl={x:0,y:groundY(0,0),z:0,vy:0,spd:14,yaw:0,at:0,sa:0,gnd:1,lt:0,tk:0,hp:100,maxHp:100,xp:0,xpReq:25,lv:1,mom:0,inv:0,kills:0,atkCd:0,spawnCd:0,time:0,tome:{agi:0,cd:0,qty:0,dmg:0}};
 const enemies=[],bones=[],orbs=[];let cYaw=0,cPitch=.4,paused=0;const keys=new Set();
 const spdMult=()=>1.18+pl.mom*.65+pl.tome.agi*.16,dmgMult=()=>1+(pl.lv-1)*.0075+Math.max(0,spdMult()-1)*.5+pl.tome.dmg*.18;
@@ -83,30 +66,13 @@ const openLevelUp=()=>{paused=1;if(document.pointerLockElement)document.exitPoin
 lvBox.innerHTML=`<div style="background:#0f172a;border:1px solid #ffffff2b;border-radius:16px;padding:18px;max-width:440px;width:92%;color:#f8fafc;font:600 13px system-ui"><div style="font-size:16px;font-weight:800;margin-bottom:10px">Level ${pl.lv} · Pick a Tome</div><div style="display:grid;gap:8px">${picks.map(x=>`<button data-k="${x.k}" style="text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #ffffff22;background:#1e293b;color:#f8fafc;cursor:pointer"><div style="font-weight:700">${x.n} (Lv ${pl.tome[x.k]+1})</div><div style="color:#94a3b8;font-size:12px">${x.d}</div></button>`).join("")}</div></div>`;
 lvBox.querySelectorAll("button").forEach(b=>b.onclick=()=>{pl.tome[b.dataset.k]++;lvBox.style.display="none";paused=0;});};
 
-const addGoogly=(g,x,y,z)=>{const e=new T.Mesh(new T.SphereGeometry(.12,6,6),whiteM);e.position.set(x,y,z);const p=new T.Mesh(new T.SphereGeometry(.055,6,6),pupilM);p.position.set(x*.98,y,z+.09);g.add(e,p);};
 const makeHpBar=yOff=>{const g=new T.Group();g.position.y=yOff;const bg=new T.Mesh(new T.PlaneGeometry(1.15,.14),hpBgM),fg=new T.Mesh(new T.PlaneGeometry(1.08,.09),hpFgM);fg.position.z=.01;g.add(bg,fg);return{g,fg};};
-
-// Improved Loggy & Blobby models
-const makeLoggy=b=>{
-  const cyl=new T.Mesh(new T.CylinderGeometry(.43,.43,1.3,8),[barkM,barkEndM,barkEndM]);cyl.rotation.z=Math.PI/2;cyl.castShadow=1;b.add(cyl);
-  const moss=new T.Mesh(new T.BoxGeometry(.85,.12,.45),mossM);moss.position.set(0,.4,.05);b.add(moss);
-  [-1,1].forEach(s=>{const tw=new T.Mesh(new T.CylinderGeometry(.04,.06,.38,5),twigM);tw.position.set(s*.72,.08,0);tw.rotation.z=-s*1.2;b.add(tw);});
-  addGoogly(b,-.26,.12,.39);addGoogly(b,.26,.12,.39);
-};
-const makeBlobby=b=>{
-  const outer=new T.Mesh(new T.DodecahedronGeometry(.6,1),blobM);outer.scale.set(1,1.22,1);outer.castShadow=1;b.add(outer);
-  const core=new T.Mesh(new T.DodecahedronGeometry(.28,0),blobCoreM);core.position.y=.08;b.add(core);
-  [-1,1].forEach(s=>{const ft=new T.Mesh(new T.BoxGeometry(.22,.1,.32),blobM);ft.position.set(s*.22,-.58,.12);b.add(ft);});
-  addGoogly(b,-.2,.18,.5);addGoogly(b,.2,.18,.5);
-};
-
 const spawnEnemy=()=>{
   const cap=Math.min(75,26+Math.floor(pl.time/12)*6);if(enemies.length>=cap)return;
   const a=Math.random()*6.28,dist=22+Math.random()*26,lim=R-10,x=Math.max(-lim,Math.min(lim,pl.x+Math.cos(a)*dist)),z=Math.max(-lim,Math.min(lim,pl.z+Math.sin(a)*dist));
   if(Math.hypot(x,z)>lim)return;
-  const isLoggy=Math.random()<.52,rootE=new T.Group(),body=new T.Group();rootE.add(body);
-  isLoggy?makeLoggy(body):makeBlobby(body);
-  const hpBar=makeHpBar(isLoggy?1.15:1.45);rootE.add(hpBar.g);
+  const isLoggy=Math.random()<.52,rootE=new T.Group(),body=isLoggy?createLoggy():createBlobby();
+  const hpBar=makeHpBar(isLoggy?1.15:1.45);rootE.add(body,hpBar.g);
   const maxHp=(isLoggy?26:34)+pl.lv*6+Math.floor(pl.time/25)*8;
   rootE.position.set(x,groundY(x,z)+(isLoggy?.45:.62),z);sc.add(rootE);
   enemies.push({type:isLoggy?"loggy":"blobby",m:rootE,body,hpBar,hp:maxHp,maxHp,spd:(isLoggy?7.2:5.2)+Math.min(5,pl.time/45),ph:Math.random()*6.28});
@@ -114,7 +80,7 @@ const spawnEnemy=()=>{
 
 const hurtPl=dmg=>{if(pl.inv>0||paused)return;pl.hp=Math.max(0,pl.hp-dmg);pl.inv=.65;const loss=Math.max(.066,.25-pl.lv*.0017);pl.mom=Math.max(0,pl.mom*(1-loss));if(pl.hp<=0){pl.hp=pl.maxHp;pl.x=0;pl.z=0;pl.y=groundY(0,0);pl.vy=0;pl.mom=0;pl.time=0;}};
 const throwBones=()=>{const count=1+pl.tome.qty,sorted=[...enemies].map(e=>({e,d:Math.hypot(e.m.position.x-pl.x,e.m.position.z-pl.z)})).sort((a,b)=>a.d-b.d);
-for(let i=0;i<count;i++){const target=sorted[i%Math.max(1,sorted.length)]?.e,ang=target?Math.atan2(target.m.position.x-pl.x,target.m.position.z-pl.z):pl.yaw+(i-(count-1)/2)*.22,bm=new T.Mesh(new T.BoxGeometry(.14,.14,.55),bone);bm.position.set(pl.x,pl.y+1.1,pl.z);sc.add(bm);bones.push({m:bm,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,life:1.4,bounces:1+Math.floor(pl.tome.qty/2),hit:new Set()});}};
+for(let i=0;i<count;i++){const target=sorted[i%Math.max(1,sorted.length)]?.e,ang=target?Math.atan2(target.m.position.x-pl.x,target.m.position.z-pl.z):pl.yaw+(i-(count-1)/2)*.22,bm=new T.Mesh(new T.BoxGeometry(.14,.14,.55),boneMat);bm.position.set(pl.x,pl.y+1.1,pl.z);sc.add(bm);bones.push({m:bm,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,life:1.4,bounces:1+Math.floor(pl.tome.qty/2),hit:new Set()});}};
 
 let last=performance.now();
 (function loop(now){const dt=Math.min(.033,(now-last)/1e3);last=now;
