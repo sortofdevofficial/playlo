@@ -31,9 +31,12 @@ h1{font-size:clamp(2.2rem,5.5vw,3.8rem);font-weight:800;letter-spacing:-.03em;li
 .pb:hover{background:#e2e8f0}
 .sb{display:inline-flex;align-items:center;gap:.45rem;padding:.7rem 1.25rem;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);font-size:.88rem;cursor:pointer}
 .sb:hover{background:var(--sf2);border-color:var(--lnf)}
-#gd.stage{position:fixed;inset:0;z-index:20;background:#090b0f;display:none}
-#gd.stage.open{display:block}
-#gd.stage canvas{width:100%;height:100%;display:block}
+#playView{display:none;flex:1;flex-direction:column;position:relative;background:#090b0f}
+#playView.open{display:flex}
+#gd{flex:1;width:100%;height:100%;position:relative}
+#gd canvas{width:100%;height:100%;display:block}
+.exitPlay{position:fixed;top:58px;right:var(--px);z-index:26;padding:.45rem .9rem;border-radius:999px;border:1px solid var(--lnf);background:rgba(15,23,42,.88);color:#fff;font-size:.8rem;font-weight:700;cursor:pointer}
+.exitPlay:hover{background:#1e293b}
 .ov{position:fixed;inset:0;background:rgba(5,7,10,.8);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:1rem;z-index:30}
 .ov.open{display:flex}
 .md{width:100%;max-width:450px;background:#0e1218;border:1px solid var(--ln);border-radius:18px;padding:1.3rem;display:flex;flex-direction:column;gap:.85rem}
@@ -71,14 +74,17 @@ input:disabled{opacity:.45}
   <section class="hero">
     <span class="tag">Console Mode · 3D Forest</span>
     <h1>Bonkly</h1>
-    <p id="gd">Fast-paced low-poly forest parkour with stop-motion skeleton movement.</p>
+    <p>Fast-paced low-poly forest parkour with stop-motion skeleton movement.</p>
     <div class="act">
       <button class="pb" id="pb" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8V4z"/></svg><span>Play</span></button>
       <button class="sb" id="ab" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span>Account</span></button>
     </div>
   </section>
 </main>
-<div id="gd" class="stage"></div>
+<section id="playView" aria-label="Bonkly Game">
+  <button class="exitPlay" id="exitPlay" type="button">Lobby</button>
+  <div id="gd"></div>
+</section>
 <div class="ov" id="ov" role="dialog" aria-modal="true">
   <div class="md">
     <div class="mh"><h2>Settings</h2><button class="ib" id="cb" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
