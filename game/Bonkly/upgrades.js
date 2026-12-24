@@ -13,7 +13,6 @@ export const rollRarity=()=>{
   return RARITIES[0];
 };
 
-// Flat level-based upgrades (no percentage multipliers)
 const UPGRADE_DEFS=[
   {
     id:"bone",
@@ -45,8 +44,8 @@ const UPGRADE_DEFS=[
     id:"quick_feet",
     name:"Quick Feet",
     bone:0,
-    describe:(lv,m)=>`Lv ${lv}: +${(2.2*m).toFixed(1)} Move Speed & +1 Slide Power`,
-    apply:(pl,_,m)=>{pl.spd+=2.2*m;pl.slideForce+=1*m;}
+    describe:(lv,m)=>`Lv ${lv}: +${(2.2*m).toFixed(1)} Move Speed`,
+    apply:(pl,_,m)=>{pl.spd+=2.2*m;}
   },
   {
     id:"heart_mend",
@@ -72,8 +71,7 @@ export function buildUpgradeCards(pl){
 }
 
 export function applyUpgradeCard(pl,card){
-  const cap=card.cap;
-  if(card.cur>=cap){
+  if(card.cur>=card.cap){
     pl.boneSpd+=Math.round(5*card.effM);
     pl.boneDmg+=Math.round(4*card.effM);
     return;
