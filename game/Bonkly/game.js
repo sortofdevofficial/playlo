@@ -5,36 +5,34 @@ import{createBlobby}from"./models/blobby.js";
 import{createGolem}from"./models/stonegolem.js";
 import{createTree}from"./models/tree.js";
 import{createRock}from"./models/rock.js";
-import{RARITIES,RARITY_CAP,rollRarity,buildUpgradeCards,applyUpgradeCard}from"./upgrades.js";
+import{rollRarity,buildUpgradeCards,applyUpgradeCard}from"./upgrades.js";
 
 export function mountBonkly(container=document.body){
-const R=210,S=64,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
-const pxScale=()=>{const minDim=Math.min(w(),h());return minDim<520?.72:minDim<820?.82:.88;};
-const sc=new T.Scene();sc.background=new T.Color(0x7dd3fc);sc.fog=new T.FogExp2(0xbae6fd,.0028);
+const R=210,S=72,w=()=>container.clientWidth||innerWidth,h=()=>container.clientHeight||innerHeight;
+const pxScale=()=>{const d=Math.min(w(),h());return d<520?.72:d<820?.82:.88;};
+const sc=new T.Scene();sc.background=new T.Color(0x7dd3fc);sc.fog=new T.FogExp2(0xbae6fd,.0026);
 const cam=new T.PerspectiveCamera(62,w()/h(),.1,340),ren=new T.WebGLRenderer({antialias:0,powerPreference:"high-performance"});
 const setSize=()=>{const p=pxScale();ren.setPixelRatio(1);ren.setSize(Math.max(1,(w()*p)|0),Math.max(1,(h()*p)|0),false);ren.domElement.style.cssText="width:100%;height:100%;display:block;image-rendering:pixelated";};
 setSize();ren.shadowMap.enabled=1;ren.shadowMap.type=T.PCFSoftShadowMap;
-ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.08;
+ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.06;
 container.innerHTML="";container.appendChild(ren.domElement);
 
 const css=(el,s)=>el.style.cssText=s;
 const pxFont="'Courier New',ui-monospace,monospace";
-const timerHud=document.createElement("div"),bossHud=document.createElement("div"),hud=document.createElement("div"),upgBtn=document.createElement("button"),upgModal=document.createElement("div"),lootBanner=document.createElement("div"),lvBox=document.createElement("div"),promptHud=document.createElement("div"),menuBox=document.createElement("div"),deathBox=document.createElement("div");
+const timerHud=document.createElement("div"),bossHud=document.createElement("div"),hud=document.createElement("div"),lootBanner=document.createElement("div"),lvBox=document.createElement("div"),promptHud=document.createElement("div"),menuBox=document.createElement("div"),deathBox=document.createElement("div");
 
-css(timerHud,`position:fixed;top:clamp(14px,5vh,60px);left:50%;transform:translateX(-50%);z-index:27;background:#090d16e0;color:#f8fafc;border:1px solid #ffffff2e;border-radius:999px;padding:6px 16px;font:800 clamp(13px,2.2vw,16px)/1.1 ${pxFont};letter-spacing:.05em;font-variant-numeric:tabular-nums;pointer-events:none;display:none;align-items:center;gap:10px;box-shadow:0 8px 24px #0006`);
-css(bossHud,`position:fixed;top:clamp(54px,11vh,98px);left:50%;transform:translateX(-50%);z-index:27;display:none;width:min(420px,88vw);background:#090d16eb;color:#f8fafc;border:1px solid #f59e0b66;border-radius:12px;padding:8px 12px;font:700 12px/1.2 ${pxFont};pointer-events:none;box-shadow:0 10px 26px #0008`);
-css(hud,`position:fixed;left:clamp(10px,2vw,16px);bottom:clamp(10px,2vw,16px);z-index:27;display:none;background:#090d16ea;color:#f8fafc;border:1px solid #ffffff26;border-radius:14px;padding:10px 12px;font:600 clamp(11px,1.8vw,12px)/1.35 ${pxFont};pointer-events:none;width:min(256px,calc(100vw - 120px));backdrop-filter:blur(8px);box-shadow:0 10px 28px #0006`);
-css(upgBtn,`position:fixed;right:clamp(10px,2vw,16px);bottom:clamp(10px,2vw,16px);z-index:27;display:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#f8fafc;border:1px solid #7dd3fc88;border-radius:12px;padding:9px 13px;font:900 clamp(11px,1.8vw,12px)/1 ${pxFont};cursor:pointer;box-shadow:0 8px 22px #0007`);
-css(upgModal,`position:fixed;right:clamp(10px,2vw,16px);bottom:56px;z-index:28;display:none;width:min(320px,90vw);max-height:60vh;overflow:auto;background:#090d16f5;color:#f8fafc;border:1px solid #38bdf855;border-radius:14px;padding:12px;font:600 12px/1.35 ${pxFont};box-shadow:0 14px 32px #0009`);
-css(lootBanner,`position:fixed;top:clamp(98px,17vh,142px);left:50%;transform:translateX(-50%);z-index:27;display:none;max-width:90vw;text-align:center;background:#090d16f0;color:#fde047;border:1px solid #fde04777;border-radius:12px;padding:8px 16px;font:800 12px/1.25 ${pxFont};pointer-events:none;box-shadow:0 10px 24px #0008`);
-css(promptHud,`position:fixed;bottom:clamp(74px,13vh,96px);left:50%;transform:translateX(-50%);z-index:27;display:none;max-width:90vw;text-align:center;background:#090d16eb;color:#fde047;border:1px solid #fde04766;border-radius:999px;padding:7px 16px;font:700 12px/1 ${pxFont};pointer-events:none;box-shadow:0 8px 20px #0008`);
-css(lvBox,`position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:12px;background:#050811c8;backdrop-filter:blur(6px);font-family:${pxFont}`);
-css(menuBox,`position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;padding:14px;background:radial-gradient(circle at top,#38bdf855 0%,#0f172ad9 55%,#050811f0 100%);backdrop-filter:blur(6px);font-family:${pxFont}`);
-css(deathBox,`position:fixed;inset:0;z-index:32;display:none;align-items:center;justify-content:center;padding:14px;background:#090408cc;backdrop-filter:blur(6px);font-family:${pxFont}`);
-container.append(timerHud,bossHud,hud,upgBtn,upgModal,lootBanner,promptHud,lvBox,menuBox,deathBox);
+css(timerHud,`position:fixed;top:clamp(14px,4vh,48px);left:50%;transform:translateX(-50%);z-index:27;background:#0f172ae6;color:#f8fafc;border:1px solid #ffffff26;border-radius:999px;padding:6px 16px;font:800 clamp(13px,2vw,15px)/1.1 ${pxFont};font-variant-numeric:tabular-nums;pointer-events:none;display:none;align-items:center;gap:10px`);
+css(bossHud,`position:fixed;top:clamp(52px,10vh,88px);left:50%;transform:translateX(-50%);z-index:27;display:none;width:min(420px,88vw);background:#0f172aeb;color:#f8fafc;border:1px solid #f59e0b55;border-radius:10px;padding:8px 12px;font:700 12px/1.2 ${pxFont};pointer-events:none`);
+css(hud,`position:fixed;left:clamp(10px,2vw,16px);bottom:clamp(10px,2vw,16px);z-index:27;display:none;background:#0f172aec;color:#f8fafc;border:1px solid #ffffff24;border-radius:12px;padding:10px 12px;font:600 clamp(11px,1.7vw,12px)/1.35 ${pxFont};pointer-events:none;width:min(256px,92vw)`);
+css(lootBanner,`position:fixed;top:clamp(94px,16vh,132px);left:50%;transform:translateX(-50%);z-index:27;display:none;max-width:90vw;text-align:center;background:#0f172af0;color:#fde047;border:1px solid #fde04755;border-radius:10px;padding:7px 14px;font:800 12px/1.25 ${pxFont};pointer-events:none`);
+css(promptHud,`position:fixed;bottom:clamp(16px,3vh,24px);right:clamp(10px,2vw,16px);z-index:27;display:none;max-width:90vw;text-align:center;background:#0f172aec;color:#fde047;border:1px solid #fde04755;border-radius:999px;padding:7px 14px;font:700 12px/1 ${pxFont};pointer-events:none`);
+css(lvBox,`position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:12px;background:#090d16c8;font-family:${pxFont}`);
+css(menuBox,`position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;padding:14px;background:#091322d6;font-family:${pxFont}`);
+css(deathBox,`position:fixed;inset:0;z-index:32;display:none;align-items:center;justify-content:center;padding:14px;background:#090d16d8;font-family:${pxFont}`);
+container.append(timerHud,bossHud,hud,lootBanner,promptHud,lvBox,menuBox,deathBox);
 
 sc.add(new T.HemisphereLight(0xe0f2fe,0x3f6212,1.35));
-const sun=new T.DirectionalLight(0xfffbeb,1.8);sun.position.set(80,65,50);sun.castShadow=1;
+const sun=new T.DirectionalLight(0xfffbeb,1.75);sun.position.set(80,65,50);sun.castShadow=1;
 sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;
 const scCam=sun.shadow.camera;scCam.near=10;scCam.far=240;scCam.left=scCam.bottom=-85;scCam.right=scCam.top=85;sc.add(sun);
 
@@ -43,11 +41,22 @@ const outM=new T.MeshBasicMaterial({color:0x090d16,side:T.BackSide});
 const addOutline=(rootObj,scale=1.06)=>{rootObj.traverse(o=>{if(o.isMesh&&!o.userData.noOut&&!o.material.transparent){const hl=new T.Mesh(o.geometry,outM);hl.scale.setScalar(scale);hl.userData.noOut=1;o.add(hl);}});};
 const M=(c,r=.65,m=.05)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,flatShading:1});
 
-const makePxTex=(pal,sz=32,rep=1)=>{const cv=document.createElement("canvas");cv.width=cv.height=sz;const ctx=cv.getContext("2d");
+// Richer meadow grass + pixelated tree/rock textures
+const makeGrassTex=()=>{const cv=document.createElement("canvas");cv.width=cv.height=64;const ctx=cv.getContext("2d");
+  ctx.fillStyle="#3b8d39";ctx.fillRect(0,0,64,64);
+  for(let y=0;y<64;y+=2)for(let x=0;x<64;x+=2){
+    const n=((x*374761393+y*668265263)^((x+y)*1442695041))>>>0;
+    ctx.fillStyle=n%7===0?"#63c757":n%3===0?"#49a643":"#2f752d";
+    ctx.fillRect(x,y,2,2);
+  }
+  for(let i=0;i<36;i++){const x=(i*19+5)%62,y=(i*29+7)%62;ctx.fillStyle="#74d665";ctx.fillRect(x,y,2,1);ctx.fillRect(x+1,y-1,1,2);}
+  const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(42,42);tx.magFilter=tx.minFilter=T.NearestFilter;return tx;
+};
+const makePxTex=(pal,sz=16,rep=2)=>{const cv=document.createElement("canvas");cv.width=cv.height=sz;const ctx=cv.getContext("2d");
   for(let y=0;y<sz;y++)for(let x=0;x<sz;x++){const n=((x*374761393+y*668265263)^((x+y)*1442695041))>>>0;ctx.fillStyle=pal[n%pal.length];ctx.fillRect(x,y,1,1);}
   const tx=new T.CanvasTexture(cv);tx.magFilter=tx.minFilter=T.NearestFilter;if(rep>1){tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(rep,rep);}return tx;
 };
-const grassTex=makePxTex(["#3f8f3b","#4ca645","#2f732d","#5ec254"],32,32);
+const grassTex=makeGrassTex();
 const barkTex=makePxTex(["#5c3a21","#714628","#4a2e19"],16,2);
 const leafTex=makePxTex(["#166534","#15803d","#22c55e"],16,2);
 const stoneTex=makePxTex(["#475569","#64748b","#334155"],16,2);
@@ -59,12 +68,17 @@ const pixelizeProp=(obj,isRock)=>{obj.traverse(o=>{if(!o.isMesh)return;o.castSha
     o.material=m;}
 });addOutline(obj,1.05);};
 
-const hRaw=(x,z)=>{const d=Math.hypot(x,z),f=Math.min(1,Math.max(0,(d-12)/28));return f*(Math.sin(x*.045)*Math.cos(z*.04)*7.5+Math.sin((x+z)*.025)*5.5+Math.cos(x*.09-z*.08)*2.2);};
+// Sculpted morning meadow terrain with rolling ridges and gentle hollows
+const hRaw=(x,z)=>{const d=Math.hypot(x,z),f=Math.min(1,Math.max(0,(d-10)/26));
+  const ridges=Math.sin(x*.038)*Math.cos(z*.036)*8.5+Math.sin((x-z)*.022)*5.2;
+  const swells=Math.cos(x*.075+z*.06)*2.4+Math.sin(x*.018+z*.028)*3.8;
+  return f*(ridges+swells);
+};
 const gGeo=new T.PlaneGeometry(R*2,R*2,S,S);gGeo.rotateX(-Math.PI/2);
 const pos=gGeo.attributes.position,cols=new Float32Array(pos.count*3),H=new Float32Array((S+1)*(S+1));
-for(let iz=0;iz<=S;iz++)for(let ix=0;ix<=S;ix++){const i=iz*(S+1)+ix,x=pos.getX(i),z=pos.getZ(i),y=hRaw(x,z);H[i]=y;pos.setY(i,y);const k=Math.max(0,Math.min(1,(y+8)/22));cols[i*3]=.86+k*.14;cols[i*3+1]=.92+k*.08;cols[i*3+2]=.84+k*.12;}
+for(let iz=0;iz<=S;iz++)for(let ix=0;ix<=S;ix++){const i=iz*(S+1)+ix,x=pos.getX(i),z=pos.getZ(i),y=hRaw(x,z);H[i]=y;pos.setY(i,y);const k=Math.max(0,Math.min(1,(y+9)/24));cols[i*3]=.82+k*.18;cols[i*3+1]=.9+k*.1;cols[i*3+2]=.8+k*.15;}
 gGeo.setAttribute("color",new T.BufferAttribute(cols,3));gGeo.computeVertexNormals();
-const gnd=new T.Mesh(gGeo,new T.MeshStandardMaterial({map:grassTex,vertexColors:1,roughness:.9,metalness:.03,flatShading:1}));gnd.receiveShadow=1;sc.add(gnd);
+const gnd=new T.Mesh(gGeo,new T.MeshStandardMaterial({map:grassTex,vertexColors:1,roughness:.88,metalness:.02,flatShading:1}));gnd.receiveShadow=1;sc.add(gnd);
 const groundY=(x,z)=>{const gx=Math.max(0,Math.min(S-1e-4,(x+R)/(R*2)*S)),gz=Math.max(0,Math.min(S-1e-4,(z+R)/(R*2)*S)),ix=gx|0,iz=gz|0,fx=gx-ix,fz=gz-iz,i=iz*(S+1)+ix;return H[i]*(1-fx)*(1-fz)+H[i+1]*fx*(1-fz)+H[i+S+1]*(1-fx)*fz+H[i+S+2]*fx*fz;};
 
 const solids=[];
@@ -83,9 +97,9 @@ solids.push({x:sx,z:sz,r:2.1,topY:sy+2.3});
 
 const chests=[],chestWood=M(0x92400e,.7,.1),chestTrim=M(0xfacc15,.35,.6);
 const chestItems=[
-  {id:"rattle",name:"Rattle Charm",bone:1,desc:"Bone +1 & +4 Bone Speed",apply:(p,m)=>{p.bones+=1;p.boneSpd+=Math.round(4*m);}},
-  {id:"marrow",name:"Marrow Spikes",bone:1,desc:"+6 Bone DMG & +1 Bounce",apply:(p,m)=>{p.boneDmg+=Math.round(6*m);p.bounces+=1;}},
-  {id:"lantern",name:"Soul Lantern",bone:0,desc:"+20 Max HP & +2 Heal/s",apply:(p,m)=>{p.maxHp+=Math.round(20*m);p.hp=Math.min(p.maxHp,p.hp+Math.round(20*m));p.regen+=2*m;}},
+  {id:"rattle",name:"Rattle Charm",bone:1,desc:"+1 Bone · +4 Proj Speed",apply:(p,m)=>{p.bones+=1;p.projSpd+=Math.round(4*m);}},
+  {id:"marrow",name:"Marrow Spikes",bone:1,desc:"+6 Bone DMG · +1 Bounce",apply:(p,m)=>{p.boneDmg+=Math.round(6*m);p.bounces+=1;}},
+  {id:"lantern",name:"Soul Lantern",bone:0,desc:"+20 Max HP · +2 Heal/s",apply:(p,m)=>{p.maxHp+=Math.round(20*m);p.hp=Math.min(p.maxHp,p.hp+Math.round(20*m));p.regen+=2*m;}},
   {id:"greaves",name:"Spiked Greaves",bone:0,desc:"+2 Move Speed",apply:(p,m)=>{p.spd+=2*m;}}
 ];
 const spawnChest=(x,z)=>{const y=groundY(x,z),g=new T.Group();g.position.set(x,y,z);
@@ -99,9 +113,9 @@ for(let i=0;i<14;i++){const a=Math.random()*6.28,r=16+Math.random()*(R-45);spawn
 const rig=createCalcium();addOutline(rig.root,1.07);sc.add(rig.root);
 const {root,hips,spine,legL,legR,armL,armR,boneMat}=rig;
 
-const makePl=()=>({x:0,y:groundY(0,0),z:0,vy:0,spd:14.5,yaw:0,at:0,sa:0,gnd:1,lt:0,tk:0,dead:0,deathDone:0,hp:100,maxHp:100,regen:0,xp:0,xpReq:22,lv:1,cash:0,inv:0,kills:0,atkCd:0,atkBase:.75,spawnCd:0,time:0,bones:1,boneDmg:14,boneSpd:26,bounces:1,isCalcium:1,counts:{},items:{}});
+const makePl=()=>({x:0,y:groundY(0,0),z:0,vy:0,spd:14.5,yaw:0,at:0,sa:0,gnd:1,lt:0,tk:0,dead:0,deathDone:0,hp:100,maxHp:100,regen:0,xp:0,xpReq:22,lv:1,cash:0,inv:0,kills:0,atkCd:0,atkBase:.75,spawnCd:0,time:0,bones:1,boneDmg:14,projSpd:26,bounces:1,isCalcium:1,counts:{},items:{}});
 let pl=makePl();
-const enemies=[],dying=[],bones=[],orbs=[];let cYaw=0,cPitch=.4,mode="menu",paused=0,bossRef=null,respawnTimer=null,lootTimer=null;const keys=new Set();
+const enemies=[],dying=[],projs=[],orbs=[];let cYaw=0,cPitch=.4,mode="menu",paused=0,bossRef=null,respawnTimer=null,lootTimer=null;const keys=new Set();
 
 const showLoot=txt=>{lootBanner.textContent=txt;lootBanner.style.display="block";clearTimeout(lootTimer);lootTimer=setTimeout(()=>lootBanner.style.display="none",2400);};
 const fmtTime=s=>{const t=Math.max(0,Math.floor(s)),d=Math.floor(t/86400),h=Math.floor((t%86400)/3600),m=Math.floor((t%3600)/60),sec=t%60;
@@ -112,7 +126,7 @@ const fmtTime=s=>{const t=Math.max(0,Math.floor(s)),d=Math.floor(t/86400),h=Math
 const clearEntities=()=>{
   for(const e of enemies)sc.remove(e.m);enemies.length=0;
   for(const d of dying)sc.remove(d.m);dying.length=0;
-  for(const b of bones)sc.remove(b.m);bones.length=0;
+  for(const b of projs)sc.remove(b.m);projs.length=0;
   for(const o of orbs)sc.remove(o.m);orbs.length=0;
   bossRef=null;
 };
@@ -120,47 +134,44 @@ const clearEntities=()=>{
 const startGame=()=>{
   clearTimeout(respawnTimer);clearEntities();pl=makePl();cYaw=0;cPitch=.4;paused=0;mode="play";
   root.rotation.set(0,0,0);root.scale.set(1,1,1);armL.p.rotation.z=armR.p.rotation.z=0;
-  menuBox.style.display="none";deathBox.style.display="none";lvBox.style.display="none";upgModal.style.display="none";
-  timerHud.style.display="flex";hud.style.display="block";upgBtn.style.display="block";
+  menuBox.style.display="none";deathBox.style.display="none";lvBox.style.display="none";
+  timerHud.style.display="flex";hud.style.display="block";
   ren.domElement.requestPointerLock?.();
 };
 
-const renderMenu=(tab="play")=>{
-  mode="menu";paused=0;timerHud.style.display="none";bossHud.style.display="none";hud.style.display="none";upgBtn.style.display="none";upgModal.style.display="none";promptHud.style.display="none";deathBox.style.display="none";
+const renderMenu=(tab="main")=>{
+  mode="menu";paused=0;timerHud.style.display="none";bossHud.style.display="none";hud.style.display="none";promptHud.style.display="none";deathBox.style.display="none";
   menuBox.style.display="flex";
-  menuBox.innerHTML=`<div style="background:linear-gradient(160deg,#0f172af5,#1e1b4bf2);border:2px solid #38bdf888;border-radius:20px;padding:clamp(16px,3.5vw,24px);max-width:520px;width:100%;max-height:92vh;overflow:auto;color:#f8fafc;box-shadow:0 20px 50px #000b">
+  menuBox.innerHTML=`<div style="background:#0f172af5;border:1px solid #ffffff28;border-radius:16px;padding:clamp(16px,3.5vw,22px);max-width:480px;width:100%;max-height:92vh;overflow:auto;color:#f8fafc">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
       <div>
-        <div style="font-size:clamp(22px,4.5vw,28px);font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#fde047,#4ade80,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent">BONKLY</div>
-        <div style="font-size:11px;color:#86efac">Sunlit Meadow · Bone Action</div>
+        <div style="font-size:clamp(20px,4vw,24px);font-weight:900;letter-spacing:.06em;color:#f8fafc">BONKLY</div>
+        <div style="font-size:11px;color:#94a3b8">Morning Meadow</div>
       </div>
       <div style="display:flex;gap:8px">
-        <button id="tabPlay" style="padding:8px 13px;border-radius:11px;border:1px solid ${tab==="play"?"#4ade80":"#ffffff28"};background:${tab==="play"?"linear-gradient(135deg,#16a34a,#15803d)":"#090d16cc"};color:${tab==="play"?"#052e16":"#e2e8f0"};font:900 12px ${pxFont};cursor:pointer">Play</button>
-        <button id="tabChar" style="padding:8px 13px;border-radius:11px;border:1px solid ${tab==="char"?"#facc15":"#ffffff28"};background:${tab==="char"?"linear-gradient(135deg,#f59e0b,#d97706)":"#090d16cc"};color:${tab==="char"?"#1c1917":"#e2e8f0"};font:900 12px ${pxFont};cursor:pointer">Characters</button>
+        <button id="tabMain" style="padding:7px 12px;border-radius:9px;border:1px solid ${tab==="main"?"#60a5fa":"#ffffff24"};background:${tab==="main"?"#1e293b":"#090d16"};color:#f8fafc;font:800 12px ${pxFont};cursor:pointer">Main Menu</button>
+        <button id="tabChar" style="padding:7px 12px;border-radius:9px;border:1px solid ${tab==="char"?"#60a5fa":"#ffffff24"};background:${tab==="char"?"#1e293b":"#090d16"};color:#f8fafc;font:800 12px ${pxFont};cursor:pointer">Characters</button>
       </div>
     </div>
-    ${tab==="play"?`
-      <div style="background:linear-gradient(135deg,#14532d66,#0f172acc);border:1px solid #4ade8055;border-radius:14px;padding:14px;margin-bottom:16px;font-size:12px;color:#e2e8f0">
-        <div style="color:#fde047;font-weight:800;margin-bottom:6px">CONTROLS</div>
-        <div><b>WASD</b> Move · <b>Space</b> Jump · <b>E</b> Summon Golem / Open Chests</div>
-        <div style="margin-top:6px;color:#86efac">Earn Cash from kills & Stone Golem · Spend Cash on ground chests</div>
+    ${tab==="main"?`
+      <div style="background:#1e293b99;border:1px solid #ffffff1a;border-radius:12px;padding:13px;margin-bottom:14px;font-size:12px;color:#cbd5e1">
+        <div><b>WASD</b> Move · <b>Space</b> Jump · <b>E</b> Summon Golem / Open Chest</div>
+        <div style="margin-top:6px;color:#94a3b8">Character: <b style="color:#f8fafc">Calcium</b> (Equipped)</div>
       </div>
-      <button id="btnStart" style="width:100%;padding:13px;border-radius:13px;border:none;background:linear-gradient(90deg,#4ade80,#22c55e,#38bdf8);color:#052e16;font:900 14px ${pxFont};letter-spacing:.05em;cursor:pointer;box-shadow:0 8px 24px #22c55e44">PLAY BONKLY</button>
+      <button id="btnStart" style="width:100%;padding:12px;border-radius:11px;border:1px solid #4ade8088;background:#16a34a;color:#052e16;font:900 13px ${pxFont};cursor:pointer">PLAY</button>
     `:`
-      <div style="background:linear-gradient(135deg,#1e293be6,#312e81b8);border:1px solid #facc1577;border-radius:14px;padding:14px;margin-bottom:16px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span style="font-size:17px;font-weight:900;color:#fde047">CALCIUM</span>
-          <span style="font-size:10px;font-weight:900;padding:3px 9px;border-radius:99px;background:#4ade8028;border:1px solid #4ade8077;color:#4ade80">SKELETON</span>
+      <div style="background:#1e293b99;border:1px solid #ffffff24;border-radius:12px;padding:13px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:15px;font-weight:900;color:#f8fafc">CALCIUM</span>
+          <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;background:#0f172a;border:1px solid #4ade8066;color:#4ade80">EQUIPPED · LOCKED</span>
         </div>
-        <p style="margin:0 0 8px;font-size:12px;color:#f1f5f9;line-height:1.45">A lively low-poly bone warrior tossing bouncing bones across the sunlit grass hills.</p>
-        <div style="font-size:11px;color:#fde047;line-height:1.45;border-top:1px solid #ffffff1c;padding-top:8px">
-          <b>Bone Synergy:</b> Bone upgrade cards (<i>Bone, Swift Bones, Tough Marrow</i>) and chest bone items give <b>+20% extra effect</b> to Calcium.
-        </div>
+        <p style="margin:0 0 8px;font-size:12px;color:#cbd5e1;line-height:1.45">Skeleton brawler of the sunlit hills. Bone upgrades and bone chest items grant +20% bonus to Calcium.</p>
+        <div style="font-size:11px;color:#94a3b8">Calcium is permanently equipped and cannot be unequipped.</div>
       </div>
-      <button id="btnStart2" style="width:100%;padding:13px;border-radius:13px;border:none;background:linear-gradient(90deg,#fde047,#4ade80);color:#052e16;font:900 14px ${pxFont};letter-spacing:.05em;cursor:pointer">PLAY AS CALCIUM</button>
+      <button id="btnStart2" style="width:100%;padding:12px;border-radius:11px;border:1px solid #4ade8088;background:#16a34a;color:#052e16;font:900 13px ${pxFont};cursor:pointer">PLAY WITH CALCIUM</button>
     `}
   </div>`;
-  menuBox.querySelector("#tabPlay").onclick=()=>renderMenu("play");
+  menuBox.querySelector("#tabMain").onclick=()=>renderMenu("main");
   menuBox.querySelector("#tabChar").onclick=()=>renderMenu("char");
   menuBox.querySelector("#btnStart")?.addEventListener("click",startGame);
   menuBox.querySelector("#btnStart2")?.addEventListener("click",startGame);
@@ -168,36 +179,25 @@ const renderMenu=(tab="play")=>{
 
 const showDeathScreen=()=>{
   if(document.pointerLockElement)document.exitPointerLock?.();
-  timerHud.style.display="none";bossHud.style.display="none";hud.style.display="none";upgBtn.style.display="none";upgModal.style.display="none";promptHud.style.display="none";
+  timerHud.style.display="none";bossHud.style.display="none";hud.style.display="none";promptHud.style.display="none";
   deathBox.style.display="flex";
-  deathBox.innerHTML=`<div style="background:#090d16f5;border:2px solid #ef444477;border-radius:18px;padding:20px;max-width:440px;width:100%;color:#f8fafc;box-shadow:0 18px 44px #000a">
-    <div style="font-size:20px;font-weight:900;color:#f87171;margin-bottom:4px">YOU DIED</div>
-    <div style="font-size:12px;color:#94a3b8;margin-bottom:14px">Calcium collapsed on the meadow.</div>
+  deathBox.innerHTML=`<div style="background:#0f172af8;border:1px solid #ef444466;border-radius:16px;padding:20px;max-width:420px;width:100%;color:#f8fafc">
+    <div style="font-size:19px;font-weight:900;color:#f87171;margin-bottom:4px">YOU DIED</div>
+    <div style="font-size:12px;color:#94a3b8;margin-bottom:14px">Calcium fell on the meadow.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:12px">
-      <div style="background:#0f172a;padding:10px;border-radius:10px">Time: <b>${fmtTime(pl.time)}</b></div>
-      <div style="background:#0f172a;padding:10px;border-radius:10px">Level: <b>${pl.lv}</b></div>
-      <div style="background:#0f172a;padding:10px;border-radius:10px">Kills: <b>${pl.kills}</b></div>
-      <div style="background:#0f172a;padding:10px;border-radius:10px;color:#fde047">Cash: <b>$${pl.cash}</b></div>
+      <div style="background:#1e293b;padding:10px;border-radius:10px">Time: <b>${fmtTime(pl.time)}</b></div>
+      <div style="background:#1e293b;padding:10px;border-radius:10px">Level: <b>${pl.lv}</b></div>
+      <div style="background:#1e293b;padding:10px;border-radius:10px">Kills: <b>${pl.kills}</b></div>
+      <div style="background:#1e293b;padding:10px;border-radius:10px;color:#fde047">Cash: <b>$${pl.cash}</b></div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button id="retryBtn" style="flex:1;min-width:120px;padding:11px;border-radius:11px;border:none;background:#22c55e;color:#052e16;font:900 13px ${pxFont};cursor:pointer">PLAY AGAIN</button>
-      <button id="homeBtn" style="flex:1;min-width:120px;padding:11px;border-radius:11px;border:1px solid #ffffff28;background:#1e293b;color:#f8fafc;font:800 13px ${pxFont};cursor:pointer">MAIN MENU</button>
+      <button id="retryBtn" style="flex:1;min-width:120px;padding:10px;border-radius:10px;border:none;background:#16a34a;color:#052e16;font:900 12px ${pxFont};cursor:pointer">PLAY AGAIN</button>
+      <button id="homeBtn" style="flex:1;min-width:120px;padding:10px;border-radius:10px;border:1px solid #ffffff26;background:#1e293b;color:#f8fafc;font:800 12px ${pxFont};cursor:pointer">MAIN MENU</button>
     </div>
   </div>`;
   deathBox.querySelector("#retryBtn").onclick=startGame;
-  deathBox.querySelector("#homeBtn").onclick=()=>renderMenu("play");
+  deathBox.querySelector("#homeBtn").onclick=()=>renderMenu("main");
 };
-
-const renderUpgradesModal=()=>{
-  const uEntries=Object.entries(pl.counts),iEntries=Object.entries(pl.items);
-  upgModal.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-weight:900;color:#38bdf8">UPGRADES & ITEMS</span><button id="closeUpg" style="background:none;border:none;color:#94a3b8;font:900 14px ${pxFont};cursor:pointer">X</button></div>
-    <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;margin-bottom:4px">Upgrades</div>
-    ${uEntries.length?uEntries.map(([k,n])=>{const col=RARITIES.find(r=>k.startsWith(r.n+" "))?.c||"#e2e8f0";return`<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid #ffffff12;color:${col}"><span>${k}</span><b>Lv ${n}</b></div>`;}).join(""):`<div style="color:#64748b;margin-bottom:8px">No upgrades yet</div>`}
-    <div style="font-size:10px;color:#fde047;text-transform:uppercase;margin:8px 0 4px">Chest Items</div>
-    ${iEntries.length?iEntries.map(([k,n])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid #ffffff12;color:#fef08a"><span>${k}</span><b>x${n}</b></div>`).join(""):`<div style="color:#64748b">No chest items yet</div>`}`;
-  upgModal.querySelector("#closeUpg").onclick=()=>upgModal.style.display="none";
-};
-upgBtn.onclick=()=>{const vis=upgModal.style.display==="block";if(!vis)renderUpgradesModal();upgModal.style.display=vis?"none":"block";};
 
 const makeHpBar=(yOff,wBar=1.15,mat=hpFgM)=>{const g=new T.Group();g.position.y=yOff;const bg=new T.Mesh(new T.PlaneGeometry(wBar,.16),hpBgM),fg=new T.Mesh(new T.PlaneGeometry(wBar-.06,.1),mat);bg.userData.noOut=fg.userData.noOut=1;fg.position.z=.01;g.add(bg,fg);return{g,fg,wBar};};
 const setHp=(e,pct)=>{const p=Math.max(0,pct);e.hpBar.fg.scale.x=Math.max(.001,p);e.hpBar.fg.position.x=-(1-p)*((e.hpBar.wBar-.06)/2);};
@@ -216,17 +216,10 @@ const spawnBoss=()=>{if(bossRef)return;
 };
 
 const openChest=(c)=>{if(c.opened||pl.cash<c.cost)return;pl.cash-=c.cost;c.opened=1;c.lid.rotation.x=-1.15;
-  const rar=rollRarity(),cap=RARITY_CAP[rar.n]||3;
-  const avail=chestItems.filter(it=>(pl.items[`${rar.n} ${it.name}`]||0)<cap);
-  if(avail.length){
-    const it=avail[(Math.random()*avail.length)|0],key=`${rar.n} ${it.name}`;
-    pl.items[key]=(pl.items[key]||0)+1;
-    it.apply(pl,rar.m*(it.bone&&pl.isCalcium?1.2:1));
-    showLoot(`${rar.n} ${it.name} (${pl.items[key]}/${cap}) · ${it.desc}`);
-  }else{
-    pl.cash+=c.cost+25;
-    showLoot(`Chest Cap Reached · +$${c.cost+25} Cash`);
-  }
+  const rar=rollRarity(),it=chestItems[(Math.random()*chestItems.length)|0],key=`${rar.n} ${it.name}`;
+  pl.items[key]=(pl.items[key]||0)+1;
+  it.apply(pl,rar.m*(it.bone&&pl.isCalcium?1.2:1));
+  showLoot(`${rar.n} ${it.name} · ${it.desc}`);
   setTimeout(()=>{sc.remove(c.g);const idx=chests.indexOf(c);if(idx>-1)chests.splice(idx,1);const a=Math.random()*6.28,rad=18+Math.random()*(R-45);spawnChest(Math.cos(a)*rad,Math.sin(a)*rad);},1200);
 };
 
@@ -239,7 +232,7 @@ addEventListener("keydown",e=>{const k=e.key.toLowerCase();if([" ","arrowup","ar
   if(mode!=="play")return;
   if(k===" "&&pl.gnd&&!paused&&!pl.dead){pl.vy=14.5;pl.gnd=0;}
   if(k==="e"&&!paused&&!pl.dead){
-    if(!bossRef&&Math.hypot(pl.x-sx,pl.z-sz)<4.2)spawnBoss();
+    if(!bossRef&&Math.hypot(pl.x-sx,pl.z-sz)<4.4)spawnBoss();
     for(const c of chests)if(!c.opened&&Math.hypot(pl.x-c.x,pl.z-c.z)<3.2)openChest(c);
   }
   keys.add(k);
@@ -265,17 +258,16 @@ if(pl.lt>0){hips.position.y=.76;spine.rotation.x=.18;legL.p.rotation.x=legR.p.ro
 if(mv){const ph=t*6,s=Math.sin(ph),c=Math.cos(ph);hips.position.y=.86+Math.abs(s)*.05;spine.rotation.x=.1+Math.abs(c)*.035;spine.rotation.z=s*.06+wv*.02;legL.p.rotation.x=s*.62;legR.p.rotation.x=-s*.62;legL.b.rotation.x=Math.max(0,-c*.72);legR.b.rotation.x=Math.max(0,c*.72);armL.p.rotation.x=-s*.65;armR.p.rotation.x=s*.65;}
 else{hips.position.y=.86+Math.abs(wv)*.02;spine.rotation.x=.02*Math.cos(pl.tk*.4);spine.rotation.z=wv*.045;legL.p.rotation.x=legR.p.rotation.x=legL.b.rotation.x=legR.b.rotation.x=0;armL.p.rotation.x=wv*.08;armR.p.rotation.x=-wv*.08;}};
 
-// 3 upgrade cards stacked vertically like Megabonk
 const openLevelUp=()=>{paused=1;if(document.pointerLockElement)document.exitPointerLock?.();lvBox.style.display="flex";
   const cards=buildUpgradeCards(pl);
-  lvBox.innerHTML=`<div style="background:#0f172af8;border:2px solid #38bdf866;border-radius:16px;padding:16px;max-width:440px;width:100%;max-height:90vh;overflow:auto;color:#f8fafc">
-    <div style="font-size:15px;font-weight:900;color:#fde047;margin-bottom:10px">Level ${pl.lv} · Choose Upgrade</div>
-    <div style="display:flex;flex-direction:column;gap:9px">${cards.map((x,i)=>`<button data-i="${i}" style="width:100%;text-align:left;padding:11px 13px;border-radius:12px;border:1px solid ${x.rar.c}77;background:#1e293b;color:#f8fafc;cursor:pointer">
+  lvBox.innerHTML=`<div style="background:#0f172af8;border:1px solid #ffffff28;border-radius:14px;padding:16px;max-width:430px;width:100%;max-height:90vh;overflow:auto;color:#f8fafc">
+    <div style="font-size:14px;font-weight:900;margin-bottom:10px">Level ${pl.lv} · Upgrade</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${cards.map((x,i)=>`<button data-i="${i}" style="width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid ${x.rar.c}66;background:#1e293b;color:#f8fafc;cursor:pointer">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span style="font-weight:800;font-size:13px">${x.def.name} (${x.cur}/${x.cap}${x.def.bone?" · Bone":""})</span>
-        <span style="font-size:10px;font-weight:900;color:${x.rar.c};padding:2px 8px;border-radius:99px;background:#090d16aa">${x.rar.n}</span>
+        <span style="font-weight:800;font-size:13px">${x.def.name}</span>
+        <span style="font-size:10px;font-weight:800;color:${x.rar.c};padding:2px 7px;border-radius:99px;background:#090d16">${x.rar.n}</span>
       </div>
-      <div style="color:${x.cur>=x.cap?"#fde047":"#cbd5e1"};font-size:12px;margin-top:4px">${x.label}</div>
+      <div style="color:#cbd5e1;font-size:12px;margin-top:3px">${x.label}</div>
     </button>`).join("")}</div>
   </div>`;
   lvBox.querySelectorAll("button").forEach(b=>b.onclick=()=>{applyUpgradeCard(pl,cards[+b.dataset.i]);lvBox.style.display="none";paused=0;ren.domElement.requestPointerLock?.();});
@@ -304,13 +296,13 @@ const hurtPl=dmg=>{if(mode!=="play"||pl.inv>0||pl.dead||paused)return;pl.hp=Math
   }
 };
 
-const throwBones=()=>{if(bones.length>40)return;
+const throwBones=()=>{if(projs.length>40)return;
   for(let i=0;i<pl.bones;i++){
     let best=null,bestD=1e9;
     for(let j=0;j<enemies.length;j++){const e=enemies[j],d=Math.hypot(e.m.position.x-pl.x,e.m.position.z-pl.z);if(d<bestD){bestD=d;best=e;}}
     const ang=best?Math.atan2(best.m.position.x-pl.x,best.m.position.z-pl.z):pl.yaw+(i-(pl.bones-1)/2)*.22;
     const bm=new T.Mesh(new T.BoxGeometry(.14,.14,.55),boneMat);bm.position.set(pl.x,pl.y+1.1,pl.z);sc.add(bm);
-    bones.push({m:bm,vx:Math.sin(ang)*pl.boneSpd,vz:Math.cos(ang)*pl.boneSpd,spd:pl.boneSpd,dmg:pl.boneDmg,life:1.35,bounces:pl.bounces,hit:new Set()});
+    projs.push({m:bm,dirX:Math.sin(ang),dirZ:Math.cos(ang),dmg:pl.boneDmg,life:1.35,bounces:pl.bounces,hit:new Set()});
   }
 };
 
@@ -336,29 +328,30 @@ let last=performance.now(),camX=0,camY=6,camZ=9;
       pl.sa+=dt;while(pl.sa>=1/5){pl.sa-=1/5;pl.at+=1/5;pl.tk++;pose(mv,!pl.gnd,pl.at);}
 
       let pr="";
-      if(!bossRef&&Math.hypot(pl.x-sx,pl.z-sz)<4.4)pr="Press E · Summon Stone Golem";
-      for(const c of chests)if(!c.opened&&Math.hypot(pl.x-c.x,pl.z-c.z)<3.2)pr=`Press E · Open Chest ($${c.cost} Cash)`;
+      if(!bossRef&&Math.hypot(pl.x-sx,pl.z-sz)<4.4)pr="Press E · Summon Golem";
+      for(const c of chests)if(!c.opened&&Math.hypot(pl.x-c.x,pl.z-c.z)<3.2)pr=`Press E · Chest ($${c.cost})`;
       promptHud.style.display=pr?"block":"none";promptHud.textContent=pr;
 
       pl.spawnCd-=dt;if(pl.spawnCd<=0){pl.spawnCd=Math.max(.28,1.1-pl.time*.006);const batch=1+(pl.time>40?1:0)+(pl.time>100?1:0);for(let b=0;b<batch;b++)spawnEnemy();}
       pl.atkCd-=dt;if(pl.atkCd<=0){pl.atkCd=Math.max(.18,pl.atkBase);throwBones();}
     }
 
-    for(let i=bones.length-1;i>=0;i--){const b=bones[i];b.life-=dt;b.m.position.x+=b.vx*dt;b.m.position.z+=b.vz*dt;b.m.position.y=Math.max(b.m.position.y,groundY(b.m.position.x,b.m.position.z)+.9);b.m.rotation.y+=16*dt;
+    // All projectiles use current pl.projSpd live so Projectile Speed affects every active projectile
+    for(let i=projs.length-1;i>=0;i--){const b=projs[i];b.life-=dt;b.m.position.x+=b.dirX*pl.projSpd*dt;b.m.position.z+=b.dirZ*pl.projSpd*dt;b.m.position.y=Math.max(b.m.position.y,groundY(b.m.position.x,b.m.position.z)+.9);b.m.rotation.y+=16*dt;
       for(let j=enemies.length-1;j>=0;j--){const e=enemies[j];if(b.hit.has(e))continue;
         const radHit=e.type==="boss"?2.4:1.25;
         if(Math.hypot(e.m.position.x-b.m.position.x,e.m.position.z-b.m.position.z)<radHit){b.hit.add(e);e.hp-=b.dmg;
           if(e.hp<=0){
             if(e.type==="boss")bossRef=null;
-            startDeath(e,Math.atan2(b.vx,b.vz));enemies.splice(j,1);
+            startDeath(e,Math.atan2(b.dirX,b.dirZ));enemies.splice(j,1);
           }else{
             setHp(e,e.hp/e.maxHp);
             if(e.blobRig)e.blobRig.hv.y+=4.5;
-            if(b.bounces>0){b.bounces--;const a=Math.random()*6.28;b.vx=Math.cos(a)*b.spd;b.vz=Math.sin(a)*b.spd;}
+            if(b.bounces>0){b.bounces--;const a=Math.random()*6.28;b.dirX=Math.cos(a);b.dirZ=Math.sin(a);}
           }
         }
       }
-      if(b.life<=0){sc.remove(b.m);bones.splice(i,1);}
+      if(b.life<=0){sc.remove(b.m);projs.splice(i,1);}
     }
 
     for(let i=dying.length-1;i>=0;i--){const d=dying[i];d.t+=dt;const p=Math.min(1,d.t/d.dur);
@@ -403,17 +396,16 @@ let last=performance.now(),camX=0,camY=6,camZ=9;
     if(bossRef){
       bossHud.style.display="block";
       const bp=Math.max(0,Math.min(100,bossRef.hp/bossRef.maxHp*100));
-      bossHud.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:5px;color:#fcd34d"><span>STONE GOLEM</span><span>${Math.ceil(bossRef.hp)}/${bossRef.maxHp}</span></div><div style="height:8px;background:#ffffff1c;border-radius:99px;overflow:hidden"><div style="height:100%;width:${bp}%;background:linear-gradient(90deg,#ea580c,#facc15)"></div></div>`;
+      bossHud.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:5px;color:#fcd34d"><span>STONE GOLEM</span><span>${Math.ceil(bossRef.hp)}/${bossRef.maxHp}</span></div><div style="height:8px;background:#ffffff1c;border-radius:99px;overflow:hidden"><div style="height:100%;width:${bp}%;background:#f59e0b"></div></div>`;
     }else bossHud.style.display="none";
 
     const hpPct=Math.max(0,Math.min(100,pl.hp/pl.maxHp*100)),xpPct=Math.max(0,Math.min(100,pl.xp/pl.xpReq*100));
-    timerHud.innerHTML=`<span>${fmtTime(pl.time)}</span><span style="font-size:11px;font-weight:700;color:#94a3b8;padding:2px 8px;border-radius:999px;background:#ffffff14">${enemies.length} enemies</span>`;
-    hud.innerHTML=`<div style="display:flex;justify-content:space-between;font-weight:900;margin-bottom:4px"><span style="color:#4ade80">LV ${pl.lv}</span><span style="color:#fde047">$${pl.cash} Cash</span></div>
-      <div style="font-size:10px;color:#94a3b8;display:flex;justify-content:space-between;margin-bottom:2px"><span>XP</span><span>${Math.floor(pl.xp)}/${pl.xpReq}</span></div>
-      <div style="height:5px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:7px"><div style="height:100%;width:${xpPct}%;background:linear-gradient(90deg,#22c55e,#4ade80)"></div></div>
+    timerHud.innerHTML=`<span>${fmtTime(pl.time)}</span><span style="font-size:11px;color:#94a3b8">${enemies.length} enemies</span>`;
+    hud.innerHTML=`<div style="display:flex;justify-content:space-between;font-weight:900;margin-bottom:4px"><span>LV ${pl.lv}</span><span style="color:#fde047">$${pl.cash}</span></div>
+      <div style="height:5px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:7px"><div style="height:100%;width:${xpPct}%;background:#4ade80"></div></div>
       <div style="font-size:11px;font-weight:800;display:flex;justify-content:space-between;margin-bottom:3px"><span>HP ${Math.ceil(pl.hp)}/${pl.maxHp}</span><span>+${pl.regen.toFixed(1)}/s</span></div>
-      <div style="height:6px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${hpPct}%;background:linear-gradient(90deg,#ef4444,#f87171)"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1"><span>Kills ${pl.kills}</span><span>${pl.dead?"FALLING":bossRef?"BOSS ACTIVE":"Morning"}</span></div>`;
+      <div style="height:6px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${hpPct}%;background:#ef4444"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1"><span>Kills ${pl.kills}</span><span>Spd ${pl.projSpd}</span></div>`;
   }
   const asp=w()/h(),camDist=asp<.8?11.5:9.2,hCam=Math.cos(cPitch)*camDist;
   const tx=pl.x+Math.sin(cYaw)*hCam,tz=pl.z+Math.cos(cYaw)*hCam,ty=Math.max(pl.y+1.35+Math.sin(cPitch)*camDist,groundY(tx,tz)+1.2);
@@ -421,5 +413,5 @@ let last=performance.now(),camX=0,camY=6,camZ=9;
   cam.position.set(camX,camY,camZ);cam.lookAt(pl.x,pl.y+1.25,pl.z);
   ren.render(sc,cam);requestAnimationFrame(loop);
 })(last);
-renderMenu("play");
+renderMenu("main");
 }
