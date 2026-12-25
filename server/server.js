@@ -1,21 +1,25 @@
 // Playlu account server for Wispbyte. Node 22.5+, express only.
-// Data file: d.json  ->  { u: { <uid>: { e, h, u, i, j, l, n } }, t: { <token>: { i, x } } }
-// u=users, e=email, h=password hash, u=username, i=picture, j=joined, l=last login, n=logins; t=tokens.
+// Data file: d.json  ->  { u: { <uid>: { e, h, u, i, j, l, n } }, t: { <token>: { i, x } }, v: { <email>: { h, c, x, s, n } } }
+// u=users, e=email, h=password hash, u=username, i=picture, j=joined, l=last login, n=logins; t=tokens; v=pending email codes.
 const express = require("express");
-const { randomBytes, scryptSync, timingSafeEqual } = require("node:crypto");
+const { randomBytes, randomInt, scryptSync, timingSafeEqual } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const FILE = path.join(__dirname, "d.json");
-let D = { u: {}, t: {} };
+let D = { u: {}, t: {}, v: {} };
 try {
   const d = JSON.parse(fs.readFileSync(FILE, "utf8"));
-  D = { u: d.u || {}, t: d.t || {} };
+  D = { u: d.u || {}, t: d.t || {}, v: d.v || {} };
 } catch {}
 const save = () => fs.writeFileSync(FILE, JSON.stringify(D));
 
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "sortofdevofficial@gmail.com").toLowerCase();
 const ADMIN_KEY = process.env.ADMIN_KEY || "";
+// Email codes go through Brevo (HTTP API, no SMTP). Set BREVO_KEY on Wispbyte; BREVO_FROM = verified sender email.
+const BREVO_KEY = process.env.BREVO_KEY || "";
+const BREVO_FROM = process.env.BREVO_FROM || ADMIN_EMAIL;
+const BREVO_API = process.env.BREVO_API || "https://api.brevo.com/v3/smtp/email";
 const app = express();
 app.use(express.json({ limit: "300kb" }));
 app.use((req, res, next) => {
@@ -60,14 +64,61 @@ function need(req, res, next) {
   next();
 }
 
-// Sign up: email + password only. Username and picture come next.
-app.post("/api/signup", (req, res) => {
+// Send the 6-digit code to the email through Brevo.
+async function sendCode(e, code) {
+  const r = await fetch(BREVO_API, {
+    method: "POST",
+    headers: { "api-key": BREVO_KEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: "Playlu", email: BREVO_FROM },
+      to: [{ email: e }],
+      subject: "Playlu code: " + code,
+      textContent: `Your Playlu signup code is ${code}. It works for 10 minutes. If you did not sign up, ignore this email.`,
+      htmlContent: `<p>Your Playlu signup code is <b style="font-size:20px">${code}</b>.</p><p>It works for 10 minutes. If you did not sign up, ignore this email.</p>`,
+    }),
+  });
+  if (!r.ok) throw new Error("brevo " + r.status + " " + (await r.text()).slice(0, 200));
+}
+
+// Sign up step 1: email + password. We send a 6-digit code to that email. No account is made yet.
+app.post("/api/signup", async (req, res) => {
   const e = String(req.body?.email || "").trim().toLowerCase(), p = String(req.body?.pass || "");
   if (!okEmail(e)) return res.status(400).json({ error: "enter a valid email" });
   if (p.length < 6 || p.length > 100) return res.status(400).json({ error: "password must be 6+ characters" });
   if (byEmail(e)) return res.status(409).json({ error: "email already used. sign in instead." });
-  const id = newId(), t = now(), salt = randomBytes(16).toString("hex");
-  D.u[id] = { e, h: salt + ":" + hash(p, salt), u: "", i: "", j: t, l: t, n: 1 };
+  if (!BREVO_KEY) return res.status(503).json({ error: "email check is not set up yet (BREVO_KEY)" });
+  const t = now();
+  for (const k of Object.keys(D.v)) if (D.v[k].x + 3600 < t) delete D.v[k];
+  const old = D.v[e];
+  if (old && t - old.s < 30) return res.status(429).json({ error: "code sent. wait " + (30 - (t - old.s)) + "s to send again." });
+  const code = String(randomInt(100000, 1000000));
+  try {
+    await sendCode(e, code);
+  } catch (err) {
+    console.log("mail fail:", err.message);
+    return res.status(502).json({ error: "could not send the email. try again later." });
+  }
+  const salt = randomBytes(16).toString("hex");
+  D.v[e] = { h: salt + ":" + hash(p, salt), c: code, x: t + 600, s: t, n: 0 };
+  save();
+  res.json({ verify: 1, email: e });
+});
+
+// Sign up step 2: correct code makes the account. Username and picture come next.
+app.post("/api/verify", (req, res) => {
+  const e = String(req.body?.email || "").trim().toLowerCase(), c = String(req.body?.code || "").trim();
+  const v = D.v[e];
+  if (!v || v.x < now()) return res.status(400).json({ error: "code expired. sign up again." });
+  if (byEmail(e)) { delete D.v[e]; save(); return res.status(409).json({ error: "email already used. sign in instead." }); }
+  if (v.c !== c) {
+    v.n = (v.n || 0) + 1;
+    if (v.n >= 5) { delete D.v[e]; save(); return res.status(400).json({ error: "too many wrong codes. sign up again." }); }
+    save();
+    return res.status(400).json({ error: "wrong code." });
+  }
+  const id = newId(), t = now();
+  D.u[id] = { e, h: v.h, u: "", i: "", j: t, l: t, n: 1 };
+  delete D.v[e];
   const tk = newToken(id);
   save();
   res.json({ ...pack(id), t: tk });
@@ -203,4 +254,5 @@ const port = Number(process.env.PORT) || 9407;
 app.listen(port, "0.0.0.0", () => {
   console.log(`Playlu account server on 0.0.0.0:${port}`);
   console.log(`Admin page: /admin  admin email: ${ADMIN_EMAIL}`);
+  if (!BREVO_KEY) console.log("BREVO_KEY is not set: signup email codes will not send.");
 });
