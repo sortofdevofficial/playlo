@@ -1,150 +1,198 @@
-// Playlu account + save server for Wispbyte (Node 22.5+, built-in node:sqlite).
-// Email + password accounts. Listens on 0.0.0.0 and process.env.PORT (fallback 9407).
+// Playlu account server for Wispbyte. Node 22.5+, express only.
+// Data file: d.json  ->  { u: { <uid>: { e, h, u, i, j, l, n } }, t: { <token>: { i, x } } }
+// u=users, e=email, h=password hash, u=username, i=picture, j=joined, l=last login, n=logins; t=tokens.
 const express = require("express");
-const { DatabaseSync } = require("node:sqlite");
 const { randomBytes, scryptSync, timingSafeEqual } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
 
+const FILE = path.join(__dirname, "d.json");
+let D = { u: {}, t: {} };
+try {
+  const d = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  D = { u: d.u || {}, t: d.t || {} };
+} catch {}
+const save = () => fs.writeFileSync(FILE, JSON.stringify(D));
+
+const ADMIN_KEY = process.env.ADMIN_KEY || randomBytes(6).toString("hex");
 const app = express();
-const db = new DatabaseSync("data.db");
-db.exec(`CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY, uid TEXT, name TEXT NOT NULL, photo TEXT DEFAULT '',
-  ukey TEXT UNIQUE, j INTEGER DEFAULT 0, p INTEGER DEFAULT 0, s INTEGER DEFAULT 0,
-  cp INTEGER DEFAULT 0, ck INTEGER DEFAULT 0, cs INTEGER DEFAULT 0
-)`);
-// Add the account columns to old databases too.
-const cols = new Set(db.prepare("PRAGMA table_info(users)").all().map((c) => c.name));
-for (const [c, d] of [["email", "TEXT"], ["phash", "TEXT"], ["ll", "INTEGER DEFAULT 0"], ["lc", "INTEGER DEFAULT 0"]]) {
-  if (!cols.has(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${d}`);
-}
-db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)");
-db.exec("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, id INTEGER NOT NULL, exp INTEGER NOT NULL)");
-
 app.use(express.json({ limit: "300kb" }));
 app.use((req, res, next) => {
   res.set("Access-Control-Allow-Origin", "*");
-  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-key");
   res.set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
 
 const now = () => Math.floor(Date.now() / 1000);
-const clean = (s) => String(s || "").replace(/[^a-zA-Z0-9_]/g, "");
 const hash = (pw, salt) => scryptSync(String(pw), salt, 32).toString("hex");
 const same = (a, b) => {
   const x = Buffer.from(a, "hex"), y = Buffer.from(b, "hex");
   return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
 };
+const newId = () => { let id; do { id = String(Math.floor(1e8 + Math.random() * 9e8)); } while (D.u[id]); return id; };
+const byEmail = (e) => Object.keys(D.u).find((id) => D.u[id].e === e) || null;
+const pack = (id) => { const r = D.u[id]; return { i: id, u: r.u || "", p: r.i || "", e: r.e, j: r.j, l: r.l, n: r.n || 1 }; };
 const newToken = (id) => {
-  const t = randomBytes(24).toString("hex");
-  db.prepare("INSERT INTO sessions (token, id, exp) VALUES (?, ?, ?)").run(t, id, now() + 60 * 86400);
-  return t;
+  const t = now();
+  for (const k of Object.keys(D.t)) if (D.t[k].x <= t) delete D.t[k];
+  const k = randomBytes(24).toString("hex");
+  D.t[k] = { i: id, x: t + 60 * 86400 };
+  return k;
 };
-const pack = (r) => ({ i: r.id, u: r.name, p: r.photo, email: r.email, j: r.j, ll: r.ll, lc: r.lc });
+const okName = (s) => /^[a-zA-Z0-9_]{3,24}$/.test(s);
+const okEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 120;
+const okPhoto = (s) => s === "" || s.startsWith("data:image/");
 
-// Check the login token (Authorization: Bearer <token>). Sets req.id.
 function need(req, res, next) {
   const h = req.headers.authorization || "";
   const t = h.startsWith("Bearer ") ? h.slice(7) : "";
   if (!t) return res.status(401).json({ error: "sign in first" });
-  const s = db.prepare("SELECT * FROM sessions WHERE token = ?").get(t);
-  if (!s || s.exp <= now()) {
-    if (s) db.prepare("DELETE FROM sessions WHERE token = ?").run(t);
+  const s = D.t[t];
+  if (!s || s.x <= now() || !D.u[s.i]) {
+    if (s) { delete D.t[t]; save(); }
     return res.status(401).json({ error: "session expired" });
   }
-  req.id = s.id;
+  req.id = s.i;
+  req.tok = t;
   next();
 }
 
-// Sign up: email + password + username + profile icon.
+// Sign up: email + password only. Username and picture come next.
 app.post("/api/signup", (req, res) => {
-  const email = String(req.body?.email || "").trim().toLowerCase(), pass = String(req.body?.pass || "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return res.status(400).json({ error: "enter a valid email" });
-  if (pass.length < 6 || pass.length > 100) return res.status(400).json({ error: "password must be 6+ characters" });
-  if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) return res.status(409).json({ error: "email already used. sign in instead." });
-  let id;
-  do { id = Math.floor(Math.random() * 900000000) + 100000000; } while (db.prepare("SELECT 1 FROM users WHERE id = ?").get(id));
-  let name = String(req.body?.name || "").trim();
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(name)) {
-    name = clean(email.split("@")[0]);
-    if (name.length < 3) name = "Player";
-  }
-  let ukey = name.toLowerCase();
-  if (db.prepare("SELECT 1 FROM users WHERE ukey = ?").get(ukey)) {
-    name = `${name.slice(0, 16)}_${id}`;
-    ukey = name.toLowerCase();
-  }
-  const photo = String(req.body?.photo || "👾").slice(0, 80000), salt = randomBytes(16).toString("hex"), t = now();
-  db.prepare("INSERT INTO users (id, name, photo, ukey, j, email, phash, ll, lc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(id, name, photo, ukey, t, email, salt + ":" + hash(pass, salt), t);
-  res.json({ ...pack({ id, name, photo, email, j: t, ll: t, lc: 1 }), t: newToken(id) });
+  const e = String(req.body?.email || "").trim().toLowerCase(), p = String(req.body?.pass || "");
+  if (!okEmail(e)) return res.status(400).json({ error: "enter a valid email" });
+  if (p.length < 6 || p.length > 100) return res.status(400).json({ error: "password must be 6+ characters" });
+  if (byEmail(e)) return res.status(409).json({ error: "email already used. sign in instead." });
+  const id = newId(), t = now(), salt = randomBytes(16).toString("hex");
+  D.u[id] = { e, h: salt + ":" + hash(p, salt), u: "", i: "", j: t, l: t, n: 1 };
+  const tk = newToken(id);
+  save();
+  res.json({ ...pack(id), t: tk });
 });
 
-// Sign in with email + password. Saves last login time and login count.
 app.post("/api/login", (req, res) => {
-  const email = String(req.body?.email || "").trim().toLowerCase(), pass = String(req.body?.pass || "");
-  const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
-  if (!row || !row.phash) return res.status(401).json({ error: "wrong email or password" });
-  const [salt, hex] = row.phash.split(":");
-  if (!same(hash(pass, salt), hex)) return res.status(401).json({ error: "wrong email or password" });
-  const t = now();
-  db.prepare("UPDATE users SET ll = ?, lc = lc + 1 WHERE id = ?").run(t, row.id);
-  db.prepare("DELETE FROM sessions WHERE exp <= ?").run(t);
-  res.json({ ...pack({ ...row, ll: t, lc: (row.lc || 0) + 1 }), t: newToken(row.id) });
+  const e = String(req.body?.email || "").trim().toLowerCase(), p = String(req.body?.pass || "");
+  const id = byEmail(e), r = id && D.u[id];
+  if (!r) return res.status(401).json({ error: "wrong email or password" });
+  const [salt, hex] = String(r.h || "").split(":");
+  if (!salt || !hex || !same(hash(p, salt), hex)) return res.status(401).json({ error: "wrong email or password" });
+  r.l = now();
+  r.n = (r.n || 1) + 1;
+  const tk = newToken(id);
+  save();
+  res.json({ ...pack(id), t: tk });
 });
 
 app.post("/api/logout", need, (req, res) => {
-  const h = req.headers.authorization || "";
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(h.slice(7));
+  delete D.t[req.tok];
+  save();
   res.json({ ok: 1 });
 });
 
-// Own account details.
-app.get("/api/me", need, (req, res) => {
-  const r = db.prepare("SELECT * FROM users WHERE id = ?").get(req.id);
-  if (!r) return res.status(404).json({ error: "not found" });
-  res.json(pack(r));
-});
+app.get("/api/me", need, (req, res) => res.json(pack(req.id)));
 
-// Public profile + stats (same shape the site always used).
 app.get("/api/users/:id", (req, res) => {
-  const r = db.prepare("SELECT * FROM users WHERE id = ?").get(Number(req.params.id));
+  const r = D.u[String(req.params.id)];
   if (!r) return res.status(404).json({ error: "not found" });
-  res.json({
-    u: r.name, p: r.photo, j: r.j, ll: r.ll, lc: r.lc,
-    s: { p: r.p, j: r.j, s: r.s },
-    c: { 1: { p: r.cp, k: r.ck, s: r.cs } },
-  });
+  res.json({ u: r.u || "", p: r.i || "", ll: r.l || 0, j: r.j || 0, n: r.n || 1, s: { p: 0, j: r.j || 0, s: 0 }, c: { "1": { p: 0, k: 0, s: 0 } } });
 });
 
-// Change username and/or profile icon.
+// Save profile settings only: username (required) and picture (optional).
 app.put("/api/users/:id", need, (req, res) => {
-  const id = Number(req.params.id), row = db.prepare("SELECT * FROM users WHERE id = ?").get(id);
-  if (!row) return res.status(404).json({ error: "not found" });
-  if (row.id !== req.id) return res.status(403).json({ error: "forbidden" });
-  let name = row.name, ukey = row.ukey;
+  const id = String(req.params.id), r = D.u[id];
+  if (!r) return res.status(404).json({ error: "not found" });
+  if (id !== req.id) return res.status(403).json({ error: "forbidden" });
+  let name = r.u || "", photo = r.i || "";
   if (req.body?.name !== undefined) {
     name = String(req.body.name || "").trim();
-    ukey = name.toLowerCase();
-    if (!/^[a-zA-Z0-9_]{3,24}$/.test(name)) return res.status(400).json({ error: "3-24 [a-zA-Z0-9_]" });
-    if (db.prepare("SELECT 1 FROM users WHERE ukey = ? AND id <> ?").get(ukey, id)) return res.status(409).json({ error: "username taken" });
+    if (!okName(name)) return res.status(400).json({ error: "username: 3-24 chars a-z 0-9 _" });
+    if (Object.keys(D.u).some((k) => k !== id && (D.u[k].u || "").toLowerCase() === name.toLowerCase()))
+      return res.status(409).json({ error: "username taken" });
   }
-  const photo = req.body?.photo !== undefined ? String(req.body.photo || "").slice(0, 80000) : row.photo;
-  db.prepare("UPDATE users SET name = ?, ukey = ?, photo = ? WHERE id = ?").run(name, ukey, photo, id);
+  if (!name) return res.status(400).json({ error: "username required" });
+  if (req.body?.photo !== undefined) {
+    photo = String(req.body.photo || "");
+    if (photo.length > 80000 || !okPhoto(photo)) return res.status(400).json({ error: "picture must be an image" });
+  }
+  r.u = name;
+  r.i = photo;
+  save();
   res.json({ ok: 1, u: name, p: photo });
 });
 
-// Add playtime, kills and best time. Only the change is sent, not the full save.
-app.post("/api/users/:id/save", need, (req, res) => {
-  const id = Number(req.params.id), row = db.prepare("SELECT id FROM users WHERE id = ?").get(id);
-  if (!row) return res.status(404).json({ error: "not found" });
-  if (row.id !== req.id) return res.status(403).json({ error: "forbidden" });
-  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  const p = n(req.body?.p), k = n(req.body?.k), s = n(req.body?.s);
-  db.prepare("UPDATE users SET p = p + ?, cp = cp + ?, ck = ck + ?, s = MAX(s, ?), cs = MAX(cs, ?) WHERE id = ?")
-    .run(p, p, k, s, s, id);
-  res.json({ ok: 1 });
+// ---- Admin: /admin page + key-protected API. Key = ADMIN_KEY env (printed at start if unset). ----
+const isAdmin = (req) => String(req.headers["x-admin-key"] || req.query.k || "") === ADMIN_KEY;
+
+app.get("/api/admin/users", (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ error: "wrong admin key" });
+  res.json({ users: Object.keys(D.u).map(pack) });
 });
 
+app.put("/api/admin/users/:id", (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ error: "wrong admin key" });
+  const id = String(req.params.id), r = D.u[id];
+  if (!r) return res.status(404).json({ error: "not found" });
+  const b = req.body || {};
+  if (b.del) {
+    delete D.u[id];
+    for (const k of Object.keys(D.t)) if (D.t[k].i === id) delete D.t[k];
+    save();
+    return res.json({ ok: 1, deleted: id });
+  }
+  if (b.u !== undefined) {
+    const v = String(b.u || "").trim();
+    if (!okName(v)) return res.status(400).json({ error: "username: 3-24 chars a-z 0-9 _" });
+    if (Object.keys(D.u).some((k) => k !== id && (D.u[k].u || "").toLowerCase() === v.toLowerCase()))
+      return res.status(409).json({ error: "username taken" });
+    r.u = v;
+  }
+  if (b.e !== undefined) {
+    const v = String(b.e || "").trim().toLowerCase();
+    if (!okEmail(v)) return res.status(400).json({ error: "bad email" });
+    const o = byEmail(v);
+    if (o && o !== id) return res.status(409).json({ error: "email taken" });
+    r.e = v;
+  }
+  if (b.i !== undefined) {
+    const v = String(b.i || "");
+    if (v.length > 80000 || !okPhoto(v)) return res.status(400).json({ error: "picture must be an image data URL or empty" });
+    r.i = v;
+  }
+  if (b.pw) {
+    if (String(b.pw).length < 6) return res.status(400).json({ error: "password must be 6+ characters" });
+    const salt = randomBytes(16).toString("hex");
+    r.h = salt + ":" + hash(b.pw, salt);
+  }
+  save();
+  res.json({ ok: 1, ...pack(id) });
+});
+
+const ADMIN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Playlu Admin</title>
+<style>body{font:14px system-ui;background:#111;color:#eee;margin:0;padding:20px}input,button{padding:6px 8px;border-radius:6px;border:1px solid #444;background:#1b1b1b;color:#eee;font:inherit}button{cursor:pointer}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #333;padding:6px;text-align:left;vertical-align:middle}img{width:36px;height:36px;border-radius:8px;object-fit:cover}.k{max-width:320px;width:100%}.nu,.ne{width:130px}.np{width:110px}</style></head><body>
+<h2>Playlu Admin</h2>
+<div><input id="k" class="k" placeholder="Admin key" type="password"> <button onclick="load()">Load</button> <span id="st"></span></div>
+<table id="t"></table>
+<script>
+var $=function(s){return document.querySelector(s)};
+var K=function(){return $("#k").value.trim()};
+var st=function(m){$("#st").textContent=m};
+var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json","x-admin-key":K()};var r=await fetch(p,o),j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||r.status);return j};
+var a=function(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var dt=function(t){return t?new Date(t*1000).toLocaleString():"-"};
+var img=function(p){if(!p)return "";var u=p.indexOf("data:")===0||p.indexOf("http")===0?p:"/"+p;return '<img src="'+a(u)+'">'};
+async function edit(id){var tr=$("#u"+id),b={u:tr.querySelector(".nu").value.trim(),e:tr.querySelector(".ne").value.trim(),i:tr.querySelector(".ni").value.trim()},np=tr.querySelector(".np").value;if(np)b.pw=np;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify(b)});st("Saved #"+id);load()}catch(e){st(e.message)}}
+async function del(id){if(!confirm("Delete user #"+id+"?"))return;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify({del:1})});st("Deleted #"+id);load()}catch(e){st(e.message)}}
+async function load(){localStorage.setItem("playlu_ak",K());st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Joined</th><th>Last login</th><th>Logins</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+dt(x.j)+'</td><td>'+dt(x.l)+'</td><td>'+(x.n||1)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message)}}
+$("#k").value=localStorage.getItem("playlu_ak")||"";
+if($("#k").value)load();
+</script></body></html>`;
+app.get("/admin", (req, res) => res.type("html").send(ADMIN_PAGE));
+
 const port = Number(process.env.PORT) || 9407;
-app.listen(port, "0.0.0.0", () => console.log(`Playlu save server on 0.0.0.0:${port}`));
+app.listen(port, "0.0.0.0", () => {
+  console.log(`Playlu account server on 0.0.0.0:${port}`);
+  console.log(`Admin page: /admin  key: ${ADMIN_KEY}`);
+  if (!process.env.ADMIN_KEY) console.log("Set ADMIN_KEY on Wispbyte to pick your own key.");
+});

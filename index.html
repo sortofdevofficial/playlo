@@ -185,13 +185,10 @@ input:disabled,.sv:disabled{opacity:.45}
 .ob:hover{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.08)}
 #st{margin-top:.6rem;font-family:var(--mono);font-size:.75rem;color:var(--mt);min-height:1em}
 [hidden]{display:none!important}
-.suf{display:flex;flex-direction:column;gap:.6rem;flex:1 1 100%}
 .btns{display:flex;gap:.6rem;flex-wrap:wrap;flex:1 1 100%}
-.avrow{display:flex;gap:.4rem;flex-wrap:wrap}
-.avp{width:42px;height:42px;border-radius:12px;border:1px solid var(--ln2);background:rgba(255,255,255,.06);font-size:1.25rem;cursor:pointer;display:grid;place-items:center;transition:border-color .18s ease,box-shadow .18s ease}
-.avp:hover{border-color:rgba(255,255,255,.4)}
-.avp.on{border-color:var(--accent);background:rgba(90,174,255,.15);box-shadow:0 0 0 3px var(--accent-glow)}
-.upl{flex:0 0 auto;align-self:flex-start}
+.upl{flex:0 0 auto;align-self:flex-start;cursor:pointer}
+.pfs{font-family:var(--mono);font-size:.68rem;color:var(--mt);align-self:center}
+.profile-avatar img{width:100%;height:100%;object-fit:cover}
 .ok{color:var(--ok)!important}.er{color:var(--er)!important}
 .profile-avatar{width:68px;height:68px;border-radius:20px;overflow:hidden;background:rgba(90,174,255,.14);border:1px solid rgba(90,174,255,.25);display:grid;place-items:center;color:var(--accent)}
 .profile-avatar .ico{width:30px;height:30px}
@@ -309,11 +306,6 @@ footer a:hover{color:var(--accent)}
         <form id="af">
           <input id="ai" type="email" placeholder="Email" autocomplete="email"/>
           <input id="ap" type="password" placeholder="Password (6+ chars)" autocomplete="current-password"/>
-          <div id="suf" class="suf" hidden>
-            <input id="sn" type="text" maxlength="24" placeholder="Username (3-24 chars, a-z 0-9 _)"/>
-            <div class="avrow" id="par"><button class="avp on" type="button" data-a="👾">👾</button><button class="avp" type="button" data-a="🔥">🔥</button><button class="avp" type="button" data-a="🎮">🎮</button><button class="avp" type="button" data-a="🐱">🐱</button><button class="avp" type="button" data-a="🐸">🐸</button><button class="avp" type="button" data-a="🤖">🤖</button><button class="avp" type="button" data-a="👑">👑</button><button class="avp" type="button" data-a="💀">💀</button><button class="avp" type="button" data-a="🐉">🐉</button></div>
-            <label class="ob upl">Upload icon<input id="pf" type="file" accept="image/*" hidden/></label>
-          </div>
           <div class="btns"><button class="gb" id="inb" type="submit">Sign in</button><button class="ob" id="mb" type="button">Create a new account</button></div>
         </form>
       </div>
@@ -324,10 +316,12 @@ footer a:hover{color:var(--accent)}
       <p id="st"></p>
     </div>
     <div class="card" id="unCard" hidden>
-      <div class="bl">Username</div>
+      <div class="bl" id="uct">Username</div>
       <form id="uf">
-        <input id="ui" type="text" maxlength="24" placeholder="3-24 chars [a-zA-Z0-9_]"/>
-        <button class="sv" id="ub" type="submit">Save</button>
+        <input id="ui" type="text" maxlength="24" placeholder="Username (3-24 chars, a-z 0-9 _)" required/>
+        <label class="ob upl">Profile picture (optional)<input id="pf" type="file" accept="image/*" hidden/></label>
+        <span id="pfs" class="pfs"></span>
+        <div class="btns"><button class="sv" id="ub" type="submit">Save</button><button class="ob" id="skipb" type="button">Skip photo</button></div>
       </form>
     </div>
   </div>
