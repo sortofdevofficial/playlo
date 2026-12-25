@@ -52,7 +52,7 @@ body.play header,body.play footer{display:none}
 .chip:hover{border-color:rgba(255,255,255,.45);background:rgba(0,0,0,.5)}
 .chip .ico{width:15px;height:15px;color:rgba(255,255,255,.8)}
 #hu{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;font-weight:600}
-.av{width:28px;height:28px;overflow:hidden;flex:0 0 auto;border-radius:3px;background:#ffd620;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.av{width:28px;height:28px;overflow:hidden;flex:0 0 auto;border-radius:3px;background:#ffd620;box-shadow:0 0 0 1px rgba(255,255,255,.2);display:grid;place-items:center}
 .av img{width:100%;height:100%;object-fit:cover}
 .ib{width:40px;height:40px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;transition:border-color .18s ease,background .18s ease,transform .18s ease;backdrop-filter:blur(10px)}
 .ib:hover{border-color:rgba(255,255,255,.45);background:rgba(0,0,0,.5);transform:translateY(-1px)}
@@ -184,6 +184,14 @@ input:disabled,.sv:disabled{opacity:.45}
 .ob{padding:.75rem 1.4rem;border:1px solid var(--ln2);background:transparent;color:var(--tx);font-family:var(--display);font-weight:600;font-size:.88rem;cursor:pointer;border-radius:999px;transition:border-color .18s ease,background .18s ease}
 .ob:hover{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.08)}
 #st{margin-top:.6rem;font-family:var(--mono);font-size:.75rem;color:var(--mt);min-height:1em}
+[hidden]{display:none!important}
+.suf{display:flex;flex-direction:column;gap:.6rem;flex:1 1 100%}
+.btns{display:flex;gap:.6rem;flex-wrap:wrap;flex:1 1 100%}
+.avrow{display:flex;gap:.4rem;flex-wrap:wrap}
+.avp{width:42px;height:42px;border-radius:12px;border:1px solid var(--ln2);background:rgba(255,255,255,.06);font-size:1.25rem;cursor:pointer;display:grid;place-items:center;transition:border-color .18s ease,box-shadow .18s ease}
+.avp:hover{border-color:rgba(255,255,255,.4)}
+.avp.on{border-color:var(--accent);background:rgba(90,174,255,.15);box-shadow:0 0 0 3px var(--accent-glow)}
+.upl{flex:0 0 auto;align-self:flex-start}
 .ok{color:var(--ok)!important}.er{color:var(--er)!important}
 .profile-avatar{width:68px;height:68px;border-radius:20px;overflow:hidden;background:rgba(90,174,255,.14);border:1px solid rgba(90,174,255,.25);display:grid;place-items:center;color:var(--accent)}
 .profile-avatar .ico{width:30px;height:30px}
@@ -284,7 +292,7 @@ footer a:hover{color:var(--accent)}
       <div class="panel">
         <div class="panel-head"><h3>Settings</h3><span>Account &amp; preferences</span></div>
         <div class="panel-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg></div>
-        <p style="color:var(--mt2);font-size:.92rem;line-height:1.55;margin:-.2rem 0 .3rem">Manage your Google account, username, and profile.</p>
+        <p style="color:var(--mt2);font-size:.92rem;line-height:1.55;margin:-.2rem 0 .3rem">Manage your account, username, and profile.</p>
         <button class="ob" id="sb2" type="button" style="width:fit-content">Open settings<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
       </div>
     </div>
@@ -297,22 +305,30 @@ footer a:hover{color:var(--accent)}
     <div class="mh"><h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</h2><button class="ib" id="cb" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div class="card">
       <div class="bl"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account</div>
-      <div class="ar">
-        <div><strong id="at">Not signed in</strong><small id="as">Sign in with Google</small></div>
-        <div style="display:flex;gap:.5rem">
-          <button class="gb" id="inb" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>Sign in</button>
-          <button class="ob" id="oub" type="button" style="display:none"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign out</button>
-        </div>
+      <div id="accOut">
+        <form id="af">
+          <input id="ai" type="email" placeholder="Email" autocomplete="email"/>
+          <input id="ap" type="password" placeholder="Password (6+ chars)" autocomplete="current-password"/>
+          <div id="suf" class="suf" hidden>
+            <input id="sn" type="text" maxlength="24" placeholder="Username (3-24 chars, a-z 0-9 _)"/>
+            <div class="avrow" id="par"><button class="avp on" type="button" data-a="👾">👾</button><button class="avp" type="button" data-a="🔥">🔥</button><button class="avp" type="button" data-a="🎮">🎮</button><button class="avp" type="button" data-a="🐱">🐱</button><button class="avp" type="button" data-a="🐸">🐸</button><button class="avp" type="button" data-a="🤖">🤖</button><button class="avp" type="button" data-a="👑">👑</button><button class="avp" type="button" data-a="💀">💀</button><button class="avp" type="button" data-a="🐉">🐉</button></div>
+            <label class="ob upl">Upload icon<input id="pf" type="file" accept="image/*" hidden/></label>
+          </div>
+          <div class="btns"><button class="gb" id="inb" type="submit">Sign in</button><button class="ob" id="mb" type="button">Create a new account</button></div>
+        </form>
       </div>
-      <div class="meta" id="md" style="display:none"></div>
-    </div>
-    <div class="card">
-      <div class="bl"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 0-3 3L7 19l-4 1 1-4Z"/></svg>Username</div>
-      <form id="uf">
-        <input id="ui" type="text" maxlength="24" placeholder="3-24 chars [a-zA-Z0-9_]" disabled/>
-        <button class="sv" id="ub" type="submit" disabled><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>Save</button>
-      </form>
+      <div id="accIn" hidden>
+        <div class="ar"><div><strong id="at"></strong><small id="as"></small></div><button class="ob" id="oub" type="button">Sign out</button></div>
+        <div class="meta" id="md"></div>
+      </div>
       <p id="st"></p>
+    </div>
+    <div class="card" id="unCard" hidden>
+      <div class="bl">Username</div>
+      <form id="uf">
+        <input id="ui" type="text" maxlength="24" placeholder="3-24 chars [a-zA-Z0-9_]"/>
+        <button class="sv" id="ub" type="submit">Save</button>
+      </form>
     </div>
   </div>
 </div>
