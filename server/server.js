@@ -14,7 +14,8 @@ try {
 } catch {}
 const save = () => fs.writeFileSync(FILE, JSON.stringify(D));
 
-const ADMIN_KEY = process.env.ADMIN_KEY || randomBytes(6).toString("hex");
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "sortofdevofficial@gmail.com").toLowerCase();
+const ADMIN_KEY = process.env.ADMIN_KEY || "";
 const app = express();
 app.use(express.json({ limit: "300kb" }));
 app.use((req, res, next) => {
@@ -33,7 +34,7 @@ const same = (a, b) => {
 };
 const newId = () => { let id; do { id = String(Math.floor(1e8 + Math.random() * 9e8)); } while (D.u[id]); return id; };
 const byEmail = (e) => Object.keys(D.u).find((id) => D.u[id].e === e) || null;
-const pack = (id) => { const r = D.u[id]; return { i: id, u: r.u || "", p: r.i || "", e: r.e, j: r.j, l: r.l, n: r.n || 1 }; };
+const pack = (id) => { const r = D.u[id]; return { i: id, u: r.u || "", p: r.i || "", e: r.e, j: r.j, l: r.l, n: r.n || 1, a: r.e === ADMIN_EMAIL ? 1 : 0 }; };
 const newToken = (id) => {
   const t = now();
   for (const k of Object.keys(D.t)) if (D.t[k].x <= t) delete D.t[k];
@@ -122,8 +123,14 @@ app.put("/api/users/:id", need, (req, res) => {
   res.json({ ok: 1, u: name, p: photo });
 });
 
-// ---- Admin: /admin page + key-protected API. Key = ADMIN_KEY env (printed at start if unset). ----
-const isAdmin = (req) => String(req.headers["x-admin-key"] || req.query.k || "") === ADMIN_KEY;
+// ---- Admin: the ADMIN_EMAIL account (signed in with its Playlu password) can open /admin and edit data. ----
+const adminTok = (req) => {
+  const h = req.headers.authorization || "";
+  const t = h.startsWith("Bearer ") ? h.slice(7) : "";
+  const s = t && D.t[t];
+  return s && s.x > now() && D.u[s.i] && D.u[s.i].e === ADMIN_EMAIL ? t : "";
+};
+const isAdmin = (req) => !!(adminTok(req) || (ADMIN_KEY && String(req.headers["x-admin-key"] || "") === ADMIN_KEY));
 
 app.get("/api/admin/users", (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ error: "wrong admin key" });
@@ -170,29 +177,30 @@ app.put("/api/admin/users/:id", (req, res) => {
 });
 
 const ADMIN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Playlu Admin</title>
-<style>body{font:14px system-ui;background:#111;color:#eee;margin:0;padding:20px}input,button{padding:6px 8px;border-radius:6px;border:1px solid #444;background:#1b1b1b;color:#eee;font:inherit}button{cursor:pointer}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #333;padding:6px;text-align:left;vertical-align:middle}img{width:36px;height:36px;border-radius:8px;object-fit:cover}.k{max-width:320px;width:100%}.nu,.ne{width:130px}.np{width:110px}</style></head><body>
+<style>body{font:14px system-ui;background:#111;color:#eee;margin:0;padding:20px}input,button{padding:6px 8px;border-radius:6px;border:1px solid #444;background:#1b1b1b;color:#eee;font:inherit}button{cursor:pointer}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #333;padding:6px;text-align:left;vertical-align:middle}img{width:36px;height:36px;border-radius:8px;object-fit:cover}.nu,.ne{width:130px}.np{width:110px}#login input[type=email]{width:230px}#login input[type=password]{width:150px}</style></head><body>
 <h2>Playlu Admin</h2>
-<div><input id="k" class="k" placeholder="Admin key" type="password"> <button onclick="load()">Load</button> <span id="st"></span></div>
+<div id="login"><input id="em" type="email" placeholder="Admin email"> <input id="pw" type="password" placeholder="Password"> <button onclick="login()">Sign in</button> <span id="st0"></span></div>
+<div id="bar" hidden><button onclick="load()">Refresh</button> <button onclick="logout()">Sign out</button> <span id="st"></span></div>
 <table id="t"></table>
 <script>
 var $=function(s){return document.querySelector(s)};
-var K=function(){return $("#k").value.trim()};
+var T=function(){return localStorage.getItem("playlu_adm")||""};
 var st=function(m){$("#st").textContent=m};
-var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json","x-admin-key":K()};var r=await fetch(p,o),j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||r.status);return j};
+var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json",Authorization:"Bearer "+T()};var r=await fetch(p,o),j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||r.status);return j};
 var a=function(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var dt=function(t){return t?new Date(t*1000).toLocaleString():"-"};
 var img=function(p){if(!p)return "";var u=p.indexOf("data:")===0||p.indexOf("http")===0?p:"/"+p;return '<img src="'+a(u)+'">'};
+async function login(){try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value.trim(),pass:$("#pw").value})}).then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||x.status);return j})});if(!r.a)throw new Error("this account is not the admin");localStorage.setItem("playlu_adm",r.t);$("#pw").value="";$("#login").hidden=true;$("#bar").hidden=false;load()}catch(e){$("#st0").textContent=e.message}}
+function logout(){localStorage.removeItem("playlu_adm");location.reload()}
 async function edit(id){var tr=$("#u"+id),b={u:tr.querySelector(".nu").value.trim(),e:tr.querySelector(".ne").value.trim(),i:tr.querySelector(".ni").value.trim()},np=tr.querySelector(".np").value;if(np)b.pw=np;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify(b)});st("Saved #"+id);load()}catch(e){st(e.message)}}
 async function del(id){if(!confirm("Delete user #"+id+"?"))return;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify({del:1})});st("Deleted #"+id);load()}catch(e){st(e.message)}}
-async function load(){localStorage.setItem("playlu_ak",K());st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Joined</th><th>Last login</th><th>Logins</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+dt(x.j)+'</td><td>'+dt(x.l)+'</td><td>'+(x.n||1)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message)}}
-$("#k").value=localStorage.getItem("playlu_ak")||"";
-if($("#k").value)load();
+async function load(){st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Joined</th><th>Last login</th><th>Logins</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+dt(x.j)+'</td><td>'+dt(x.l)+'</td><td>'+(x.n||1)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message);localStorage.removeItem("playlu_adm")}}
+if(T()){$("#login").hidden=true;$("#bar").hidden=false;load()}
 </script></body></html>`;
 app.get("/admin", (req, res) => res.type("html").send(ADMIN_PAGE));
 
 const port = Number(process.env.PORT) || 9407;
 app.listen(port, "0.0.0.0", () => {
   console.log(`Playlu account server on 0.0.0.0:${port}`);
-  console.log(`Admin page: /admin  key: ${ADMIN_KEY}`);
-  if (!process.env.ADMIN_KEY) console.log("Set ADMIN_KEY on Wispbyte to pick your own key.");
+  console.log(`Admin page: /admin  admin email: ${ADMIN_EMAIL}`);
 });
