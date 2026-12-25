@@ -154,6 +154,9 @@ app.post("/api/logout", need, (req, res) => {
 
 app.get("/api/me", need, (req, res) => res.json(pack(req.id)));
 
+// Setup check: is the mail key loaded?
+app.get("/api/health", (req, res) => res.json({ mail: !!BREVO_KEY, from: BREVO_FROM }));
+
 app.get("/api/users/:id", (req, res) => {
   const r = D.u[String(req.params.id)];
   if (!r) return res.status(404).json({ error: "not found" });
