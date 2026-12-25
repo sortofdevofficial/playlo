@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Playlu</title><link rel="icon" type="image/png" href="/favicon.png"/><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/><link rel="preconnect" href="https://www.gstatic.com" crossorigin/><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/><style>
 :root{--bg:#0b0d12;--sf:#151821;--sf2:#1d2130;--ln:#262b3a;--tx:#f5f7fa;--mt:#8a90a0;--accent:#4a9eff;--accent-glow:rgba(74,158,255,.35);--px:clamp(1.25rem,4vw,4.5rem);--display:'Outfit',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{min-height:100dvh;background:var(--bg);color:var(--tx);font-family:var(--display);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow-x:hidden}
-header{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;padding:1rem var(--px);background:linear-gradient(180deg,rgba(11,13,18,.95),rgba(11,13,18,.6));position:sticky;top:0;z-index:25;border-bottom:1px solid var(--ln)}
+html{scroll-behavior:smooth}html,body{min-height:100dvh;background:var(--bg);color:var(--tx);font-family:var(--display);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow-x:hidden}
+header{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;padding:1rem var(--px);background:linear-gradient(180deg,rgba(11,13,18,.95),rgba(11,13,18,.6));position:sticky;top:0;z-index:25;border-bottom:1px solid var(--ln);transition:box-shadow .2s ease,background .2s ease}header.scrolled{box-shadow:0 8px 24px rgba(0,0,0,.45);background:rgba(11,13,18,.92);backdrop-filter:blur(10px)}
 .brand{display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.05rem;letter-spacing:.02em;cursor:pointer;color:var(--tx)}.brand img{width:28px;height:28px;object-fit:cover;border-radius:6px}
 .tr{display:flex;align-items:center;gap:.8rem}
 #clk{font-family:var(--mono);font-size:.75rem;color:var(--mt);font-variant-numeric:tabular-nums}
@@ -54,7 +54,6 @@ footer{padding:2rem var(--px);display:flex;justify-content:space-between;align-i
 <main id="lobby">
 <section class="hero"><div class="bg"></div><div class="grad"></div><div class="content"><div class="eyebrow">Featured</div><h1>Bonkly</h1><p>Fast-paced low-poly horde survival. Bonk enemies, grab chests, stack upgrades, beat the Stone Golem.</p><div class="act"><button class="pb" id="pb" type="button">Play</button><button class="sb" id="ab" type="button">Account</button></div></div></section>
 <div id="homeStats" class="stats-strip"></div>
-<div class="strip"><div class="shelf"><button class="tile" id="gtb" type="button"><div class="thumb"><img src="/thumbnail/Bonkly.png" alt="Bonkly" loading="lazy"/></div><span class="tname">Bonkly</span><span class="tmeta">Horde survivor</span></button></div></div>
 <div class="triple"><div class="panel"><div class="panel-head"><h3>Leaderboard</h3><span>Top 10 kills</span></div><div id="lb"></div></div><div class="panel"><div class="panel-head"><h3>Settings</h3></div><button class="ib" id="sb2" aria-label="Settings" style="width:auto;padding:.6rem 1.2rem;border-radius:999px;font-size:.85rem">Open settings</button></div></div>
 </main>
 <section id="playView"><button class="exitPlay" id="exitPlay" type="button">Lobby</button><div id="gd"></div></section>
