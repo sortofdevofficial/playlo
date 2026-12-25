@@ -92,6 +92,7 @@ async function sendCode(e, code) {
 // Sign up step 1: email + password. We send a 6-digit code to that email. No account is made yet.
 app.post("/api/signup", async (req, res) => {
   const e = String(req.body?.email || "").trim().toLowerCase(), p = String(req.body?.pass || "");
+  console.log("signup try:", e);
   if (!okEmail(e)) return res.status(400).json({ error: "enter a valid email" });
   if (p.length < 6 || p.length > 100) return res.status(400).json({ error: "password must be 6+ characters" });
   if (byEmail(e)) return res.status(409).json({ error: "email already used. sign in instead." });
@@ -110,12 +111,14 @@ app.post("/api/signup", async (req, res) => {
   const salt = randomBytes(16).toString("hex");
   D.v[e] = { h: salt + ":" + hash(p, salt), c: code, x: t + 600, s: t, n: 0 };
   save();
+  console.log("signup: code sent to", e);
   res.json({ verify: 1, email: e });
 });
 
 // Sign up step 2: correct code makes the account. Username and picture come next.
 app.post("/api/verify", (req, res) => {
   const e = String(req.body?.email || "").trim().toLowerCase(), c = String(req.body?.code || "").trim();
+  console.log("verify try:", e);
   const v = D.v[e];
   if (!v || v.x < now()) return res.status(400).json({ error: "code expired. sign up again." });
   if (byEmail(e)) { delete D.v[e]; save(); return res.status(409).json({ error: "email already used. sign in instead." }); }
@@ -126,6 +129,7 @@ app.post("/api/verify", (req, res) => {
     return res.status(400).json({ error: "wrong code." });
   }
   const id = newId(), t = now();
+  console.log("verify ok:", e, "id", id);
   D.u[id] = { e, h: v.h, u: "", i: "", j: t, l: t, n: 1 };
   delete D.v[e];
   const tk = newToken(id);
