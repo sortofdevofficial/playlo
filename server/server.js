@@ -54,8 +54,9 @@ async function need(req, res, next) {
 // Sign in: get or create the player for this Firebase uid.
 app.post("/api/login", need, (req, res) => {
   const uid = req.uid;
-  let row = db.prepare("SELECT * FROM users WHERE uid = ?").get(uid);
+  let row = db.prepare("SELECT * FROM users WHERE uid = ?").get(uid), n = 0;
   if (!row) {
+    n = 1;
     const base = String(req.body?.name || "Player").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 18) || "Player";
     let id;
     do { id = Math.floor(Math.random() * 900000000) + 100000000; }
@@ -71,7 +72,7 @@ app.post("/api/login", need, (req, res) => {
   } else if (req.body?.photo && req.body.photo !== row.photo) {
     db.prepare("UPDATE users SET photo = ? WHERE id = ?").run(String(req.body.photo), row.id);
   }
-  res.json({ i: row.id, u: row.name });
+  res.json({ i: row.id, u: row.name, n });
 });
 
 // Public profile + stats, same shape the site used in Firestore.
