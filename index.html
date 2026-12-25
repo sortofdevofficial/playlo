@@ -142,6 +142,17 @@ main#lobby{flex:1;min-height:0;display:flex;flex-direction:column;position:relat
 .dc-av b{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;border:2px solid #12161f}
 .dc-more{width:44px;height:44px;border-radius:50%;margin-left:-10px;display:grid;place-items:center;background:rgba(88,101,242,.2);border:2px solid #12161f;font-family:var(--mono);font-size:.68rem;color:#b9c0ff}
 
+/* notes */
+#pvNotes .pv-body{align-items:flex-start;justify-content:center}
+.np{width:100%;max-width:720px;margin:0 auto;background:var(--sf);border:1px solid var(--ln);border-radius:var(--r2);padding:1.6rem;display:flex;flex-direction:column;gap:.9rem;backdrop-filter:blur(10px)}
+#nst{margin-top:0;margin-bottom:0;min-height:1em}
+#nlist{display:flex;flex-direction:column;gap:.6rem;max-height:min(46vh,420px);overflow-y:auto;padding-right:.2rem}
+.note{background:rgba(255,255,255,.045);border:1px solid var(--ln);border-radius:14px;padding:.8rem 1rem;display:flex;flex-direction:column;gap:.35rem;animation:noteIn .25s ease}
+.note p{font-size:.92rem;line-height:1.5;color:var(--tx);white-space:pre-wrap;word-break:break-word}
+.note time{font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mt)}
+.note-empty{font-size:.88rem;color:var(--mt)}
+@keyframes noteIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
 /* settings tile */
 .panel{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r2);padding:1.6rem;display:flex;flex-direction:column;gap:.9rem;backdrop-filter:blur(10px);transition:border-color .2s ease,background .2s ease;width:100%;max-width:720px}
 .panel:hover{border-color:var(--ln2);background:var(--sf2)}
@@ -242,6 +253,7 @@ footer a:hover{color:var(--accent)}
     <span class="lr" aria-hidden="true">L1</span>
     <button class="tab active" type="button" data-pv="pvHome">Home</button>
     <button class="tab" type="button" data-pv="pvCommunity">Community</button>
+    <button class="tab" type="button" data-pv="pvNotes">Notes</button>
     <button class="tab" type="button" data-pv="pvSettings">Settings</button>
     <span class="lr" aria-hidden="true">R1</span>
   </nav>
@@ -277,6 +289,20 @@ footer a:hover{color:var(--accent)}
   <section class="pv" id="pvCommunity">
     <div class="pv-head">Community</div>
     <div class="pv-body"><section class="dc-sec" id="dcSec" aria-label="Discord community"></section></div>
+  </section>
+  <section class="pv" id="pvNotes">
+    <div class="pv-head">Notes</div>
+    <div class="pv-body">
+      <div class="np">
+        <div class="panel-head"><h3>Saved notes</h3><span>Synced live</span></div>
+        <form id="nf" autocomplete="off">
+          <input id="ni" type="text" placeholder="Write a note..." aria-label="Note text"/>
+          <button class="sv" id="nb" type="submit">Save</button>
+        </form>
+        <p id="nst" role="status"></p>
+        <div id="nlist" aria-live="polite"></div>
+      </div>
+    </div>
   </section>
   <section class="pv" id="pvSettings">
     <div class="pv-head">Settings</div>
