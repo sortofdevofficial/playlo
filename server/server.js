@@ -6,6 +6,15 @@ const { randomBytes, randomInt, scryptSync, timingSafeEqual } = require("node:cr
 const fs = require("node:fs");
 const path = require("node:path");
 
+// Also read keys from .env next to this file (KEY=value per line), for hosts with no env panel.
+try {
+  for (const line of fs.readFileSync(path.join(__dirname, ".env"), "utf8").split(/\r?\n/)) {
+    const i = line.indexOf("=");
+    const k = line.slice(0, i).trim();
+    if (i > 0 && !/^#/.test(k) && process.env[k] === undefined) process.env[k] = line.slice(i + 1).trim();
+  }
+} catch {}
+
 const FILE = path.join(__dirname, "d.json");
 let D = { u: {}, t: {}, v: {} };
 try {
