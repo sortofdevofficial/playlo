@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/:path*", "destination": "http://data.wisp.uno:9407/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
