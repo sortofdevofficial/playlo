@@ -2,7 +2,9 @@
 // Data: playlu.db (SQLite) + images/ folder for profile pictures.
 // Short names:
 //   users(i=id, u=username, e=email, h=password hash, p=picture path, j=first time at Playlu, l=last login at Playlu)
-//   games: fixed in code, game 1 = Bonkly (see GAMES)//   save(u=user id, g=game id, p=playtime, k=kills, s=best time, f=first time at game, l=last time at game)
+//   games: fixed in code, game 1 = Bonkly (GAMES), character 1 = Calcium (CHARS)
+//   game1(u=user id, p=total Bonkly playtime, s=best time, j=first time in Bonkly, l=last time in Bonkly,
+//         k1=kills with character 1 (Calcium), p1=playtime with character 1)
 //   dev(i=row, id=user id, d=device, ip=ip address, t=time)  -> device history
 //   pending(e=email, h=password hash, c=code, x=expires, s=sent, n=tries)
 // Gmail addresses are saved without "@gmail.com" and get it back in code when read.
@@ -28,6 +30,7 @@ const IMG_DIR = path.join(__dirname, "images");
 fs.mkdirSync(IMG_DIR, { recursive: true });
 const db = new DatabaseSync(DB_FILE);
 const GAMES = { 1: "Bonkly" };
+const CHARS = { 1: "Calcium" };
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     i INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,15 +56,14 @@ const SCHEMA = `
     s INTEGER NOT NULL,
     n INTEGER NOT NULL DEFAULT 0
   );
-  CREATE TABLE IF NOT EXISTS save (
-    u INTEGER NOT NULL,
-    g INTEGER NOT NULL,
+  CREATE TABLE IF NOT EXISTS game1 (
+    u INTEGER PRIMARY KEY,
     p INTEGER NOT NULL DEFAULT 0,
-    k INTEGER NOT NULL DEFAULT 0,
     s INTEGER NOT NULL DEFAULT 0,
-    f INTEGER NOT NULL DEFAULT 0,
+    j INTEGER NOT NULL DEFAULT 0,
     l INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (u, g)
+    k1 INTEGER NOT NULL DEFAULT 0,
+    p1 INTEGER NOT NULL DEFAULT 0
   );
 `;
 const q1 = (sql, ...p) => db.prepare(sql).get(...p);
@@ -107,11 +109,18 @@ const saveImg = (uid, s, oldP) => {
   s = String(s ?? "");
   if (s === "") { rmImg(oldP); return ""; }
   if (s.startsWith("/images/")) return s;
-  const m = s.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+  // Only real JPG, PNG and WebP images. GIF, video and other files are refused.
+  const m = s.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return null;
   const buf = Buffer.from(m[2], "base64");
   if (!buf.length || buf.length > 200000) return null;
   const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const real = ext === "png"
+    ? buf.length > 8 && buf[0] === 0x89 && buf.toString("latin1", 1, 4) === "PNG"
+    : ext === "jpg"
+      ? buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff
+      : buf.length > 12 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP";
+  if (!real) return null;
   rmImg(oldP);
   const name = randomBytes(12).toString("hex") + "." + ext;
   fs.writeFileSync(path.join(IMG_DIR, name), buf);
@@ -280,12 +289,13 @@ app.get("/api/users", (req, res) => {
 // Games list: id + name from GAMES.
 app.get("/api/games", (req, res) => res.json({ games: Object.entries(GAMES).map(([i, n]) => ({ i: Number(i), n })) }));
 
-// Saves of one user, keyed by game id: { "1": { n, p, k, s, f, l } }
+// Saves of one user, keyed by game id: { "1": { n, p, s, j, l, c: { "1": { n, k, p } } } }
 const gameSaves = (id) => {
-  const out = {};
-  for (const x of qa("SELECT g, p, k, s, f, l FROM save WHERE u = ? ORDER BY g", id)) {
-    out[x.g] = { n: GAMES[x.g] || "Game " + x.g, p: x.p, k: x.k, s: x.s, f: x.f, l: x.l };
-  }
+  const out = {}, x = q1("SELECT * FROM game1 WHERE u = ?", id);
+  if (!x) return out;
+  const c = {};
+  for (const id of Object.keys(CHARS)) if (x["k" + id] || x["p" + id]) c[id] = { n: CHARS[id], k: x["k" + id] || 0, p: x["p" + id] || 0 };
+  out["1"] = { n: GAMES[1], p: x.p, s: x.s, j: x.j, l: x.l, c };
   return out;
 };
 
@@ -295,17 +305,21 @@ app.get("/api/users/:id", (req, res) => {
   res.json({ i: r.i, u: r.u || "", p: r.p || "", j: r.j || 0, l: r.l || 0, g: gameSaves(r.i) });
 });
 
-// Save game data: add playtime and kills, keep the best time, set first/last play time.
+// Save Bonkly (game 1) data into game1: add playtime and kills, keep the best time,
+// set first time in the game (j) once and last time (l) every time.
+// c is the character id (1 = Calcium): its kills go to k1 and its playtime to p1.
 app.post("/api/users/:id/save", need, (req, res) => {
   const r = userById(req.params.id);
   if (!r) return res.status(404).json({ error: "not found" });
   if (r.i !== req.id) return res.status(403).json({ error: "forbidden" });
   const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  const g = n(req.body?.g) || 1, t = now();
-  if (!GAMES[g]) return res.status(400).json({ error: "unknown game" });
-  run(`INSERT INTO save(u, g, p, k, s, f, l) VALUES(?,?,?,?,?,?,?)
-       ON CONFLICT(u, g) DO UPDATE SET p = p + excluded.p, k = k + excluded.k, s = MAX(s, excluded.s), l = excluded.l`,
-    r.i, g, n(req.body?.p), n(req.body?.k), n(req.body?.s), t, t);
+  const c = n(req.body?.c) || 1, t = now(), kc = "k" + c, pc = "p" + c;
+  if (!CHARS[c]) return res.status(400).json({ error: "unknown character" });
+  const p = n(req.body?.p), k = n(req.body?.k), s = n(req.body?.s);
+  run(`INSERT INTO game1(u, p, s, j, l, ${kc}, ${pc}) VALUES(?,?,?,?,?,?,?)
+       ON CONFLICT(u) DO UPDATE SET p = game1.p + excluded.p, s = MAX(game1.s, excluded.s),
+       l = excluded.l, ${kc} = game1.${kc} + excluded.${kc}, ${pc} = game1.${pc} + excluded.${pc}`,
+    r.i, p, s, t, t, k, p);
   res.json({ ok: 1 });
 });
 
@@ -323,7 +337,7 @@ app.put("/api/users/:id", need, (req, res) => {
   if (!name) return res.status(400).json({ error: "username required" });
   if (req.body?.photo !== undefined) {
     const np = saveImg(r.i, req.body.photo, r.p);
-    if (np === null) return res.status(400).json({ error: "picture must be an image up to 200 KB" });
+    if (np === null) return res.status(400).json({ error: "picture must be a JPG, PNG or WebP image up to 200 KB" });
     photo = np;
   }
   run("UPDATE users SET u = ?, p = ? WHERE i = ?", name, photo, r.i);
@@ -350,7 +364,7 @@ app.put("/api/admin/users/:id", (req, res) => {
   if (b.del) {
     rmImg(r.p);
     run("DELETE FROM dev WHERE id = ?", r.i);
-    run("DELETE FROM save WHERE u = ?", r.i);
+    run("DELETE FROM game1 WHERE u = ?", r.i);
     run("DELETE FROM users WHERE i = ?", r.i);
     return res.json({ ok: 1, deleted: r.i });
   }
@@ -369,7 +383,7 @@ app.put("/api/admin/users/:id", (req, res) => {
   }
   if (b.i !== undefined) {
     const np = saveImg(r.i, b.i, r.p);
-    if (np === null) return res.status(400).json({ error: "picture must be an image data URL, /images path, or empty" });
+    if (np === null) return res.status(400).json({ error: "picture must be a JPG, PNG or WebP image, /images path, or empty" });
     photo = np;
   }
   if (b.pw) {

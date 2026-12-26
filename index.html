@@ -36,6 +36,12 @@ body.profile-mode{overflow-y:auto;height:auto;min-height:100dvh}
 body>*{position:relative;z-index:1}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.9}
 body.play #fx{display:none}
+#fxav{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+body.play #fxav{display:none}
+#fxav .fxu{position:absolute;left:0;top:0;width:36px;height:36px;padding:0;border-radius:50%;overflow:hidden;pointer-events:auto;cursor:pointer;border:2px solid rgba(150,205,255,.9);background:#ffd620;box-shadow:0 0 16px rgba(90,174,255,.75),0 6px 16px rgba(0,0,0,.55);will-change:transform;transition:border-color .2s ease,box-shadow .2s ease}
+#fxav .fxu:hover{border-color:#fff;box-shadow:0 0 26px rgba(150,205,255,1),0 8px 20px rgba(0,0,0,.6)}
+#fxav .fxu img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;pointer-events:none}
+#fxtip{position:fixed;left:0;top:0;z-index:60;pointer-events:none;padding:.3rem .6rem;border-radius:8px;background:rgba(8,12,20,.92);border:1px solid rgba(150,205,255,.4);color:#eaf2ff;font:600 .72rem var(--body);white-space:nowrap;opacity:0;transition:opacity .15s ease}
 .pcard,.tile.sel,.ucard,.panel,.dc,.stx,.card{transition:transform .25s ease,background .2s ease,border-color .2s ease,box-shadow .25s ease;transform-style:preserve-3d;will-change:transform}
 #pvHome .art{transition:transform .18s linear;will-change:transform}
 .ico{display:inline-block;vertical-align:middle;flex:0 0 auto}
@@ -348,7 +354,7 @@ footer a:hover{color:var(--accent)}
       <div class="bl" id="uct">Username</div>
       <form id="uf">
         <input id="ui" type="text" maxlength="24" placeholder="Username (3-24 chars, a-z 0-9 _)" required/>
-        <label class="ob upl">Profile picture (optional)<input id="pf" type="file" accept="image/*" hidden/></label>
+        <label class="ob upl">Profile picture (optional)<input id="pf" type="file" accept="image/jpeg,image/png,image/webp" hidden/></label>
         <span id="pfs" class="pfs"></span>
         <div class="btns"><button class="sv" id="ub" type="submit">Save</button><button class="ob" id="skipb" type="button">Skip photo</button></div>
       </form>
@@ -378,7 +384,7 @@ footer a:hover{color:var(--accent)}
   if(q("hCommunity"))q("hCommunity").addEventListener("click",function(){show("pvCommunity")});
 })();
 </script>
-<script src="/fx.js?v=1" defer></script>
-<script type="module" src="/c.js?v=12"></script>
+<script src="/fx.js?v=2" defer></script>
+<script type="module" src="/c.js?v=13"></script>
 </body>
 </html>
