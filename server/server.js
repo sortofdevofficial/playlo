@@ -159,95 +159,9 @@ const newDev = (uid, req, extra = {}) => {
   run("INSERT INTO dev(id, d, ip, t) VALUES(?,?,?,?)", uid, extra.d || devName(req.headers["user-agent"] || ""), clientIp(req), extra.t || now());
 };
 
-// One-time moves into the new short tables.
-(function migrate() {
-  const t = now();
-  // A) Previous SQLite file (long column names: users.email, tokens, pending).
-  const cols = qa("PRAGMA table_info(users)").map((c) => c.name);
-  if (cols.length && cols.includes("email") && !cols.includes("e")) {
-    const ou = qa("SELECT * FROM users ORDER BY id");
-    const hasT = qa("PRAGMA table_info(tokens)").length > 0;
-    const hasP = qa("PRAGMA table_info(pending)").length > 0;
-    const op = hasP ? qa("SELECT * FROM pending") : [];
-    db.exec("DROP TABLE users;" + (hasT ? " DROP TABLE tokens;" : "") + (hasP ? " DROP TABLE pending;" : ""));
-    db.exec(SCHEMA);
-    db.exec("BEGIN");
-    try {
-      for (const r of ou) {
-        const info = run("INSERT INTO users(i, u, e, h, p) VALUES(?,?,?,?,?)", r.id, r.username || "", encE(r.email), r.hash, saveImg(r.id, r.picture || "", "") || "");
-        const id = Number(info.lastInsertRowid);
-        if (r.joined) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "first login", r.joined);
-        if (r.last_login && r.last_login > (r.joined || 0)) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "last login", r.last_login);
-      }
-      for (const v of op) {
-        if (v.expires > t) run("INSERT INTO pending(e, h, c, x, s, n) VALUES(?,?,?,?,?,?)", encE(v.email), v.hash, String(v.code), v.expires, v.sent || t, v.tries || 0);
-      }
-      db.exec("COMMIT");
-      console.log(`moved old playlu.db to short tables: ${ou.length} users`);
-    } catch (e) { db.exec("ROLLBACK"); console.log("playlu.db move failed:", e.message); }
-  } else {
-    db.exec(SCHEMA);
-  }
-  // Short schema from before: remove token columns k, x from dev. Tokens stay only on devices now.
-  if (qa("PRAGMA table_info(dev)").some((c) => c.name === "k")) {
-    db.exec("BEGIN");
-    try {
-      db.exec("ALTER TABLE dev RENAME TO dev_old");
-      db.exec("CREATE TABLE dev (i INTEGER PRIMARY KEY AUTOINCREMENT, id INTEGER NOT NULL, d TEXT NOT NULL DEFAULT '', t INTEGER NOT NULL)");
-      db.exec("INSERT INTO dev(i, id, d, t) SELECT i, id, d, t FROM dev_old ORDER BY i");
-      db.exec("DROP TABLE dev_old");
-      db.exec("COMMIT");
-      console.log("removed tokens from dev table (tokens now stay on the device)");
-    } catch (e) { db.exec("ROLLBACK"); console.log("dev table move failed:", e.message); }
-  }
-  // Older dev table had no ip column: add it (old rows keep an empty IP).
-  if (!qa("PRAGMA table_info(dev)").some((c) => c.name === "ip")) {
-    db.exec("ALTER TABLE dev ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
-  }
-  db.exec("CREATE INDEX IF NOT EXISTS dev_id ON dev(id)");
-  db.exec("CREATE INDEX IF NOT EXISTS dev_ip ON dev(ip, id)");
-  // Tokens and the server secret are not used now: remove the old secret file once.
-  const OLD_SECRET = path.join(__dirname, "secret.txt");
-  if (fs.existsSync(OLD_SECRET)) { try { fs.unlinkSync(OLD_SECRET); console.log("removed old secret.txt (no tokens now)"); } catch {} }
-  // B) Very old d.json: copy it once, then remove it. Accounts stay only in playlu.db.
-  const OLD_JSON = path.join(__dirname, "d.json");
-  if (!fs.existsSync(OLD_JSON)) return;
-  if (q1("SELECT COUNT(*) AS c FROM users").c > 0) {
-    try { fs.unlinkSync(OLD_JSON); console.log("removed old d.json: accounts are already in playlu.db"); } catch {}
-    return;
-  }
-  let d;
-  try { d = JSON.parse(fs.readFileSync(OLD_JSON, "utf8")); } catch (e) { console.log("could not read old d.json:", e.message); return; }
-  const map = {}, old = Object.entries(d.u || {}).sort((a, b) => (a[1].j || 0) - (b[1].j || 0));
-  let nt = 0, np = 0;
-  db.exec("BEGIN");
-  try {
-    for (const [oid, r] of old) {
-      const info = run("INSERT INTO users(u, e, h, p) VALUES(?,?,?,?)", r.u || "", encE(r.e), r.h, "");
-      const id = Number(info.lastInsertRowid);
-      map[oid] = id;
-      if (r.i) { const p = saveImg(id, r.i, ""); if (p) run("UPDATE users SET p = ? WHERE i = ?", p, id); }
-      if (r.j) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "first login", r.j);
-      if (r.l && r.l > (r.j || 0)) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "last login", r.l);
-    }
-    for (const [, s] of Object.entries(d.t || {})) {
-      if (s.x > t && map[s.i]) { run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", map[s.i], "signed in", Math.max(0, s.x - 60 * 86400)); nt++; }
-    }
-    for (const [e, v] of Object.entries(d.v || {})) {
-      if (v.x > t && v.c) { run("INSERT OR REPLACE INTO pending(e, h, c, x, s, n) VALUES(?,?,?,?,?,?)", encE(e), v.h, String(v.c), v.x, v.s || t, v.n || 0); np++; }
-    }
-    db.exec("COMMIT");
-  } catch (e) { db.exec("ROLLBACK"); console.log("d.json move failed, d.json is kept:", e.message); return; }
-  console.log(`moved d.json -> playlu.db: ${old.length} users (ids 1..${old.length}), ${nt} sessions, ${np} pending codes`);
-  try { fs.unlinkSync(OLD_JSON); console.log("removed old d.json"); } catch {}
-})();
-
-// Table shapes for this version. Old rows are not moved; delete playlu.db for a clean start.
-if (qa("PRAGMA table_info(save)").some((c) => c.name === "i")) db.exec("DROP TABLE save");
 db.exec(SCHEMA);
-for (const c of ["j", "l"]) {
-  if (!qa("PRAGMA table_info(users)").some((x) => x.name === c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
-}
+for (const c of ["j", "l"]) if (!qa("PRAGMA table_info(users)").some((x) => x.name === c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+for (const [c, d] of [["d", "''"], ["ip", "''"]]) if (!qa("PRAGMA table_info(dev)").some((x) => x.name === c)) db.exec(`ALTER TABLE dev ADD COLUMN ${c} TEXT NOT NULL DEFAULT ${d}`);
 run("INSERT OR IGNORE INTO games(i, n) VALUES(1, 'Bonkly')");
 
 function need(req, res, next) {
