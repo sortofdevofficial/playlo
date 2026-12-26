@@ -86,25 +86,41 @@ const okPhoto = (s) => s === "" || s.startsWith("data:image/");
 const nameTaken = (name, id) => !!q1("SELECT id FROM users WHERE lower(username) = lower(?) AND id != ?", name, id);
 
 // First run with a new playlu.db: copy users, tokens and pending codes from the old d.json (ids become 1..N).
+// d.json is not used after that, so it is removed. All accounts live in playlu.db from then on.
+const OLD_JSON = path.join(__dirname, "d.json");
 (function migrateOld() {
-  if (q1("SELECT COUNT(*) AS c FROM users").c > 0) return;
+  if (!fs.existsSync(OLD_JSON)) return;
+  const hasUsers = q1("SELECT COUNT(*) AS c FROM users").c > 0;
+  if (hasUsers) {
+    try { fs.unlinkSync(OLD_JSON); console.log("removed old d.json: accounts are already in playlu.db"); } catch {}
+    return;
+  }
   let d;
-  try { d = JSON.parse(fs.readFileSync(path.join(__dirname, "d.json"), "utf8")); } catch { return; }
+  try { d = JSON.parse(fs.readFileSync(OLD_JSON, "utf8")); } catch (e) { console.log("could not read old d.json:", e.message); return; }
   const t = now(), map = {};
   const old = Object.entries(d.u || {}).sort((a, b) => (a[1].j || 0) - (b[1].j || 0));
-  for (const [oid, r] of old) {
-    const info = run("INSERT INTO users(email, hash, username, picture, joined, last_login, logins) VALUES(?,?,?,?,?,?,?)",
-      r.e, r.h, r.u || "", r.i || "", r.j || 0, r.l || r.j || 0, r.n || 1);
-    map[oid] = Number(info.lastInsertRowid);
-  }
   let nt = 0, np = 0;
-  for (const [tk, s] of Object.entries(d.t || {})) {
-    if (s.x > t && map[s.i]) { run("INSERT OR IGNORE INTO tokens(token, user_id, expires) VALUES(?,?,?)", tk, map[s.i], s.x); nt++; }
+  db.exec("BEGIN");
+  try {
+    for (const [oid, r] of old) {
+      const info = run("INSERT INTO users(email, hash, username, picture, joined, last_login, logins) VALUES(?,?,?,?,?,?,?)",
+        r.e, r.h, r.u || "", r.i || "", r.j || 0, r.l || r.j || 0, r.n || 1);
+      map[oid] = Number(info.lastInsertRowid);
+    }
+    for (const [tk, s] of Object.entries(d.t || {})) {
+      if (s.x > t && map[s.i]) { run("INSERT OR IGNORE INTO tokens(token, user_id, expires) VALUES(?,?,?)", tk, map[s.i], s.x); nt++; }
+    }
+    for (const [e, v] of Object.entries(d.v || {})) {
+      if (v.x > t && v.c) { run("INSERT OR REPLACE INTO pending(email, hash, code, expires, sent, tries) VALUES(?,?,?,?,?,?)", e, v.h, String(v.c), v.x, v.s || t, v.n || 0); np++; }
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    console.log("d.json migration failed, d.json is kept:", e.message);
+    return;
   }
-  for (const [e, v] of Object.entries(d.v || {})) {
-    if (v.x > t && v.c) { run("INSERT OR REPLACE INTO pending(email, hash, code, expires, sent, tries) VALUES(?,?,?,?,?,?)", e, v.h, String(v.c), v.x, v.s || t, v.n || 0); np++; }
-  }
-  if (old.length || nt || np) console.log(`migrated d.json -> playlu.db: ${old.length} users, ${nt} sessions, ${np} pending codes`);
+  console.log(`migrated d.json -> playlu.db: ${old.length} users (ids 1..${old.length}), ${nt} sessions, ${np} pending codes`);
+  try { fs.unlinkSync(OLD_JSON); console.log("removed old d.json"); } catch {}
 })();
 
 function need(req, res, next) {
