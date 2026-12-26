@@ -289,6 +289,14 @@ app.get("/api/users", (req, res) => {
 // Games list: id + name from GAMES.
 app.get("/api/games", (req, res) => res.json({ games: Object.entries(GAMES).map(([i, n]) => ({ i: Number(i), n })) }));
 
+// Leaderboards for Bonkly (game 1): top 10 by playtime (p), best time (s) and Calcium kills (k1).
+// Each row: i=user id, u=username, img=picture path, v=value. Only players with a value above 0.
+app.get("/api/leaderboard", (req, res) => {
+  const top = (col) => qa(`SELECT g.u AS i, g.${col} AS v, u.u AS n, u.p AS img FROM game1 g JOIN users u ON u.i = g.u WHERE g.${col} > 0 ORDER BY g.${col} DESC, g.u ASC LIMIT 10`)
+    .map((r) => ({ i: r.i, u: r.n || "", img: r.img || "", v: r.v }));
+  res.json({ g: { "1": { n: GAMES[1], p: top("p"), s: top("s"), k: top("k1") } } });
+});
+
 // Saves of one user, keyed by game id: { "1": { n, p, s, j, l, c: { "1": { n, k, p } } } }
 const gameSaves = (id) => {
   const out = {}, x = q1("SELECT * FROM game1 WHERE u = ?", id);

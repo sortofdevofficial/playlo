@@ -221,6 +221,17 @@ input:disabled,.sv:disabled{opacity:.45}
 .ucard span{min-width:0}
 .ucard b{display:block;font-size:.95rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ucard small{display:block;font-family:var(--mono);font-size:.58rem;letter-spacing:.06em;color:var(--mt);margin-top:.2rem}
+.lboards{width:100%;max-width:1100px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:.8rem;align-items:start}
+.lboards>.card{grid-column:1/-1}
+.lbrow{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-radius:10px;text-decoration:none;color:var(--tx);background:rgba(255,255,255,.03);margin-top:.4rem;transition:background .18s ease}
+.lbrow:hover{background:var(--sf2)}
+.lbrow .lbr{font-family:var(--mono);font-size:.7rem;color:var(--mt);width:1.7rem;flex:0 0 auto}
+.lbrow:nth-of-type(2) .lbr{color:#ffd620}.lbrow:nth-of-type(3) .lbr{color:#c9d3e6}.lbrow:nth-of-type(4) .lbr{color:#d99a6c}
+.lbrow .uav{width:28px;height:28px;border-radius:8px;overflow:hidden;flex:0 0 auto;background:rgba(90,174,255,.14);border:1px solid rgba(90,174,255,.25)}
+.lbrow .uav img{width:100%;height:100%;object-fit:cover;display:block}
+.lbrow b{flex:1;min-width:0;font-size:.84rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .lbv{font-family:var(--mono);font-size:.76rem;font-weight:600;color:#dbe7ff;flex:0 0 auto}
+.lbnone{font-size:.8rem;color:var(--mt);padding:.6rem .2rem}
 
 /* footer = PS5 hint bar */
 footer{flex:0 0 auto;padding:.9rem var(--px);display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mt);border-top:1px solid var(--ln);background:rgba(5,5,8,.6)}
@@ -275,6 +286,7 @@ footer a:hover{color:var(--accent)}
     <span class="lr" aria-hidden="true">L1</span>
     <button class="tab active" type="button" data-pv="pvHome">Home</button>
     <button class="tab" type="button" data-pv="pvCommunity">Community</button>
+    <button class="tab" type="button" data-pv="pvLb">Leaderboard</button>
     <button class="tab" type="button" data-pv="pvUsers">Users</button>
     <button class="tab" type="button" data-pv="pvSettings">Settings</button>
     <span class="lr" aria-hidden="true">R1</span>
@@ -312,6 +324,10 @@ footer a:hover{color:var(--accent)}
   <section class="pv" id="pvCommunity">
     <div class="pv-head">Community</div>
     <div class="pv-body"><section class="dc-sec" id="dcSec" aria-label="Discord community"></section></div>
+  </section>
+  <section class="pv" id="pvLb">
+    <div class="pv-head">Leaderboard</div>
+    <div class="pv-body"><div class="lboards" id="lbList"></div></div>
   </section>
   <section class="pv" id="pvUsers">
     <div class="pv-head">Users</div>
@@ -382,9 +398,10 @@ footer a:hover{color:var(--accent)}
   var q=function(id){return document.getElementById(id)};
   if(q("hSettings"))q("hSettings").addEventListener("click",function(){show("pvSettings")});
   if(q("hCommunity"))q("hCommunity").addEventListener("click",function(){show("pvCommunity")});
+  if(q("hLb"))q("hLb").addEventListener("click",function(){show("pvLb")});
 })();
 </script>
 <script src="/fx.js?v=2" defer></script>
-<script type="module" src="/c.js?v=13"></script>
+<script type="module" src="/c.js?v=14"></script>
 </body>
 </html>
