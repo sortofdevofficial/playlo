@@ -199,6 +199,18 @@ input:disabled,.sv:disabled{opacity:.45}
 .profile-head{display:flex;align-items:center;gap:1rem}
 .profile-head h2{font-family:var(--display);font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
 
+/* users tab */
+#pvUsers .pv-body{align-items:flex-start}
+.ulist{width:100%;max-width:1100px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
+.ulist>.card{grid-column:1/-1}
+.ucard{display:flex;align-items:center;gap:.8rem;padding:.85rem 1rem;border-radius:16px;background:var(--sf);border:1px solid var(--ln);text-decoration:none;color:var(--tx);transition:border-color .18s ease,background .18s ease}
+.ucard:hover{border-color:var(--ln2);background:var(--sf2)}
+.ucard .uav{width:44px;height:44px;border-radius:12px;overflow:hidden;background:rgba(90,174,255,.14);border:1px solid rgba(90,174,255,.25);flex:0 0 auto}
+.ucard .uav img{width:100%;height:100%;object-fit:cover;display:block}
+.ucard span{min-width:0}
+.ucard b{display:block;font-size:.95rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ucard small{display:block;font-family:var(--mono);font-size:.58rem;letter-spacing:.06em;color:var(--mt);margin-top:.2rem}
+
 /* footer = PS5 hint bar */
 footer{flex:0 0 auto;padding:.9rem var(--px);display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mt);border-top:1px solid var(--ln);background:rgba(5,5,8,.6)}
 .hints-f{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap}
@@ -251,6 +263,7 @@ footer a:hover{color:var(--accent)}
     <span class="lr" aria-hidden="true">L1</span>
     <button class="tab active" type="button" data-pv="pvHome">Home</button>
     <button class="tab" type="button" data-pv="pvCommunity">Community</button>
+    <button class="tab" type="button" data-pv="pvUsers">Users</button>
     <button class="tab" type="button" data-pv="pvSettings">Settings</button>
     <span class="lr" aria-hidden="true">R1</span>
   </nav>
@@ -287,6 +300,10 @@ footer a:hover{color:var(--accent)}
     <div class="pv-head">Community</div>
     <div class="pv-body"><section class="dc-sec" id="dcSec" aria-label="Discord community"></section></div>
   </section>
+  <section class="pv" id="pvUsers">
+    <div class="pv-head">Users</div>
+    <div class="pv-body"><div class="ulist" id="usersList"></div></div>
+  </section>
   <section class="pv" id="pvSettings">
     <div class="pv-head">Settings</div>
     <div class="pv-body">
@@ -317,7 +334,6 @@ footer a:hover{color:var(--accent)}
       <div id="accIn" hidden>
         <div class="ar"><div><strong id="at"></strong><small id="as"></small></div><button class="ob" id="oub" type="button">Sign out</button></div>
         <div class="meta" id="md"></div>
-        <a id="admLink" href="https://data.wisp.uno/admin" target="_blank" rel="noopener" hidden style="display:inline-block;margin-top:.8rem;font-family:var(--mono);font-size:.72rem;color:var(--accent)">Open admin page</a>
       </div>
       <p id="st"></p>
     </div>
@@ -355,6 +371,6 @@ footer a:hover{color:var(--accent)}
   if(q("hCommunity"))q("hCommunity").addEventListener("click",function(){show("pvCommunity")});
 })();
 </script>
-<script type="module" src="/c.js?v=8"></script>
+<script type="module" src="/c.js?v=9"></script>
 </body>
 </html>

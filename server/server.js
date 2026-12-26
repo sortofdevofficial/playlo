@@ -99,7 +99,7 @@ const saveImg = (uid, s, oldP) => {
   if (!buf.length || buf.length > 200000) return null;
   const ext = m[1] === "jpeg" ? "jpg" : m[1];
   rmImg(oldP);
-  const name = uid + "-" + Date.now() + "." + ext;
+  const name = randomBytes(12).toString("hex") + "." + ext;
   fs.writeFileSync(path.join(IMG_DIR, name), buf);
   return "/images/" + name;
 };
@@ -333,6 +333,15 @@ app.get("/api/me", need, (req, res) => res.json(pack(userById(req.id))));
 // Setup check: is the mail key loaded?
 app.get("/api/health", (req, res) => res.json({ mail: !!BREVO_KEY, from: BREVO_FROM }));
 
+// All users for the Users tab: id, username, picture, joined and last seen.
+app.get("/api/users", (req, res) => {
+  const us = qa("SELECT i, u, p FROM users ORDER BY i").map((r) => {
+    const a = firstLast(r.i);
+    return { i: r.i, u: r.u || "", p: r.p || "", j: a.j || 0, l: a.l || 0 };
+  });
+  res.json({ users: us });
+});
+
 app.get("/api/users/:id", (req, res) => {
   const r = userById(req.params.id);
   if (!r) return res.status(404).json({ error: "not found" });
@@ -414,26 +423,28 @@ app.put("/api/admin/users/:id", (req, res) => {
 const ADMIN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Playlu Admin</title>
 <style>body{font:14px system-ui;background:#111;color:#eee;margin:0;padding:20px}input,button{padding:6px 8px;border-radius:6px;border:1px solid #444;background:#1b1b1b;color:#eee;font:inherit}button{cursor:pointer}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border-bottom:1px solid #333;padding:6px;text-align:left;vertical-align:middle}img{width:36px;height:36px;border-radius:8px;object-fit:cover}.nu,.ne{width:130px}.np{width:110px}.dv{max-width:230px;font-size:12px;color:#bbb}.dv div{margin:2px 0}.dv .on{color:#4ade80}#login input[type=email]{width:230px}#login input[type=password]{width:150px}</style></head><body>
 <h2>Playlu Admin</h2>
-<div id="login"><input id="em" type="email" placeholder="Admin email"> <input id="pw" type="password" placeholder="Password"> <button onclick="login()">Sign in</button> <span id="st0"></span></div>
 <div id="bar" hidden><button onclick="load()">Refresh</button> <button onclick="logout()">Sign out</button> <span id="st"></span></div>
 <table id="t"></table>
 <script>
 var $=function(s){return document.querySelector(s)};
-var T=function(){return localStorage.getItem("playlu_adm")||""};
+var T="__UID__";
 var st=function(m){$("#st").textContent=m};
 var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json","x-uid":T()};var r=await fetch(p,o),j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||r.status);return j};
 var a=function(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var dt=function(t){return t?new Date(t*1000).toLocaleString():"-"};
 var img=function(p){if(!p)return "";var u=p.indexOf("data:")===0||p.indexOf("http")===0?p:"/"+p.replace(/^\\//,"");return '<img src="'+a(u)+'">'};
 var devs=function(dv){return dv&&dv.length?'<div class="dv">'+dv.map(function(x){return '<div>'+a(dt(x.t))+' - '+a(x.d||"unknown")+(x.ip?' - '+a(x.ip):'')+'</div>'}).join("")+'</div>':"-"};
-async function login(){try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value.trim(),pass:$("#pw").value})}).then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||x.status);return j})});if(!r.a)throw new Error("this account is not the admin");localStorage.setItem("playlu_adm",r.i);$("#pw").value="";$("#login").hidden=true;$("#bar").hidden=false;load()}catch(e){$("#st0").textContent=e.message}}
-function logout(){fetch("/api/logout",{method:"POST",headers:{"Content-Type":"application/json","x-uid":T()}}).catch(function(){}).then(function(){localStorage.removeItem("playlu_adm");location.reload()})}
+function logout(){fetch("/api/logout",{method:"POST",headers:{"Content-Type":"application/json","x-uid":T()}}).catch(function(){}).then(function(){location.reload()})}
 async function edit(id){var tr=$("#u"+id),b={u:tr.querySelector(".nu").value.trim(),e:tr.querySelector(".ne").value.trim(),i:tr.querySelector(".ni").value.trim()},np=tr.querySelector(".np").value;if(np)b.pw=np;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify(b)});st("Saved #"+id);load()}catch(e){st(e.message)}}
 async function del(id){if(!confirm("Delete user #"+id+"?"))return;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify({del:1})});st("Deleted #"+id);load()}catch(e){st(e.message)}}
-async function load(){st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Devices (IP and load history)</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+devs(x.dv)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message);localStorage.removeItem("playlu_adm")}}
-if(T()){$("#login").hidden=true;$("#bar").hidden=false;load()}
+async function load(){st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Devices (IP and load history)</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+devs(x.dv)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message)}}
+$("#bar").hidden=false;load();
 </script></body></html>`;
-app.get("/admin", (req, res) => res.type("html").send(ADMIN_PAGE));
+app.get("/admin", (req, res) => {
+  const r = devUser(req, req.headers["x-uid"]);
+  if (!r || !isAdminEmail(r.e)) return res.status(404).type("text").send("not found");
+  res.type("html").send(ADMIN_PAGE.replace("__UID__", String(r.i)));
+});
 
 const port = Number(process.env.PORT) || 9407;
 app.listen(port, "0.0.0.0", () => {
