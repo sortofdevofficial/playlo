@@ -36,11 +36,21 @@ body.profile-mode{overflow-y:auto;height:auto;min-height:100dvh}
 body>*{position:relative;z-index:1}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.9}
 body.play #fx{display:none}
-#fxav{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-body.play #fxav{display:none}
-#fxav .fxu{position:absolute;left:0;top:0;width:36px;height:36px;padding:0;border-radius:50%;overflow:hidden;pointer-events:auto;cursor:pointer;border:2px solid rgba(150,205,255,.9);background:#ffd620;box-shadow:0 0 16px rgba(90,174,255,.75),0 6px 16px rgba(0,0,0,.55);will-change:transform;transition:border-color .2s ease,box-shadow .2s ease}
-#fxav .fxu:hover{border-color:#fff;box-shadow:0 0 26px rgba(150,205,255,1),0 8px 20px rgba(0,0,0,.6)}
-#fxav .fxu img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;pointer-events:none}
+/* interactive user network (Users tab) */
+.netwrap{width:100%;max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:.9rem}
+.netbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.netcount{font-family:var(--display);font-size:1.05rem;font-weight:700;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:.5rem}
+.netcount b{font-family:var(--mono);font-size:.92rem;color:var(--accent);background:rgba(90,174,255,.12);border:1px solid rgba(90,174,255,.3);border-radius:999px;padding:.15rem .6rem}
+.nethint{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mt)}
+.net{position:relative;width:100%;height:clamp(340px,54vh,580px);border-radius:var(--r2);border:1px solid var(--ln);overflow:hidden;background:radial-gradient(620px 380px at 50% 45%,rgba(90,174,255,.18),rgba(8,10,16,.5) 62%,rgba(8,10,16,.78));box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+.net::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 120%,rgba(90,174,255,.16),transparent 60%)}
+#netc{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#netav{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.netu{position:absolute;left:0;top:0;width:46px;height:46px;padding:0;border-radius:50%;overflow:hidden;pointer-events:auto;cursor:pointer;border:2px solid rgba(150,205,255,.9);background:#ffd620;box-shadow:0 0 18px rgba(90,174,255,.7),0 8px 18px rgba(0,0,0,.55);will-change:transform;transition:border-color .2s ease,box-shadow .2s ease}
+.netu img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;pointer-events:none;transition:transform .25s ease}
+.netu:hover{border-color:#fff;box-shadow:0 0 30px rgba(150,205,255,1),0 10px 24px rgba(0,0,0,.6)}
+.netu:hover img{transform:scale(1.16)}
+.netnone{position:absolute;inset:0;display:grid;place-items:center;font-size:.9rem;color:var(--mt);z-index:3;pointer-events:none}
 #fxtip{position:fixed;left:0;top:0;z-index:60;pointer-events:none;padding:.3rem .6rem;border-radius:8px;background:rgba(8,12,20,.92);border:1px solid rgba(150,205,255,.4);color:#eaf2ff;font:600 .72rem var(--body);white-space:nowrap;opacity:0;transition:opacity .15s ease}
 .pcard,.tile.sel,.ucard,.panel,.dc,.stx,.card{transition:transform .25s ease,background .2s ease,border-color .2s ease,box-shadow .25s ease;transform-style:preserve-3d;will-change:transform}
 #pvHome .art{transition:transform .18s linear;will-change:transform}
@@ -211,7 +221,7 @@ input:disabled,.sv:disabled{opacity:.45}
 .profile-head h2{font-family:var(--display);font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
 
 /* users tab */
-#pvUsers .pv-body{align-items:flex-start}
+#pvUsers .pv-body{align-items:stretch;justify-content:flex-start;padding-top:.4rem;padding-bottom:1.2rem}
 .ulist{width:100%;max-width:1100px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
 .ulist>.card{grid-column:1/-1}
 .ucard{display:flex;align-items:center;gap:.8rem;padding:.85rem 1rem;border-radius:16px;background:var(--sf);border:1px solid var(--ln);text-decoration:none;color:var(--tx);transition:border-color .18s ease,background .18s ease}
@@ -223,10 +233,13 @@ input:disabled,.sv:disabled{opacity:.45}
 .ucard small{display:block;font-family:var(--mono);font-size:.58rem;letter-spacing:.06em;color:var(--mt);margin-top:.2rem}
 .lboards{width:100%;max-width:1100px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:.8rem;align-items:start}
 .lboards>.card{grid-column:1/-1}
-.lbrow{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-radius:10px;text-decoration:none;color:var(--tx);background:rgba(255,255,255,.03);margin-top:.4rem;transition:background .18s ease}
+.lbrow{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-radius:10px;text-decoration:none;color:var(--tx);background:rgba(255,255,255,.03);border:1px solid transparent;margin-top:.4rem;transition:background .18s ease,border-color .18s ease}
 .lbrow:hover{background:var(--sf2)}
 .lbrow .lbr{font-family:var(--mono);font-size:.7rem;color:var(--mt);width:1.7rem;flex:0 0 auto}
-.lbrow:nth-of-type(2) .lbr{color:#ffd620}.lbrow:nth-of-type(3) .lbr{color:#c9d3e6}.lbrow:nth-of-type(4) .lbr{color:#d99a6c}
+.lbrow:nth-of-type(1){background:linear-gradient(90deg,rgba(255,214,32,.16),rgba(255,255,255,.03));border-color:rgba(255,214,32,.38)}
+.lbrow:nth-of-type(2){background:linear-gradient(90deg,rgba(201,211,230,.15),rgba(255,255,255,.03));border-color:rgba(201,211,230,.32)}
+.lbrow:nth-of-type(3){background:linear-gradient(90deg,rgba(217,154,108,.15),rgba(255,255,255,.03));border-color:rgba(217,154,108,.32)}
+.lbrow:nth-of-type(1) .lbr{color:#ffd620;font-weight:600}.lbrow:nth-of-type(2) .lbr{color:#c9d3e6;font-weight:600}.lbrow:nth-of-type(3) .lbr{color:#d99a6c;font-weight:600}
 .lbrow .uav{width:28px;height:28px;border-radius:8px;overflow:hidden;flex:0 0 auto;background:rgba(90,174,255,.14);border:1px solid rgba(90,174,255,.25)}
 .lbrow .uav img{width:100%;height:100%;object-fit:cover;display:block}
 .lbrow b{flex:1;min-width:0;font-size:.84rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -294,7 +307,6 @@ footer a:hover{color:var(--accent)}
   <div class="tr">
     <span id="clk">--:--:--</span>
     <button class="chip" id="userChip" type="button"><span class="av" id="av"><img src="/favicon.png" alt="" loading="lazy"/></span><span id="hu">Guest</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-    <button class="ib" id="sb" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
 </header>
 <main id="lobby">
@@ -331,7 +343,19 @@ footer a:hover{color:var(--accent)}
   </section>
   <section class="pv" id="pvUsers">
     <div class="pv-head">Users</div>
-    <div class="pv-body"><div class="ulist" id="usersList"></div></div>
+    <div class="pv-body">
+      <div class="netwrap">
+        <div class="netbar">
+          <div class="netcount" id="userCount">Users signed up: <b>0</b></div>
+          <div class="nethint">Click a profile icon to view that player</div>
+        </div>
+        <div class="net" id="net" aria-label="Interactive user network">
+          <canvas id="netc" aria-hidden="true"></canvas>
+          <div id="netav"></div>
+          <div class="netnone" id="netNone" hidden>No users signed up yet.</div>
+        </div>
+      </div>
+    </div>
   </section>
   <section class="pv" id="pvSettings">
     <div class="pv-head">Settings</div>
@@ -401,7 +425,7 @@ footer a:hover{color:var(--accent)}
   if(q("hLb"))q("hLb").addEventListener("click",function(){show("pvLb")});
 })();
 </script>
-<script src="/fx.js?v=2" defer></script>
-<script type="module" src="/c.js?v=14"></script>
+<script src="/fx.js?v=3" defer></script>
+<script type="module" src="/c.js?v=15"></script>
 </body>
 </html>

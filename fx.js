@@ -1,11 +1,12 @@
-// Playlu 3D visuals: a slow rotating 3D point cloud (canvas) behind the page.
-// Some dots carry a user's profile icon (1-3 dots per user, picked at random).
-// Click an icon to open that user's profile card. Pointer tilt on cards too.
+// Playlu 3D visuals:
+// - a slow rotating point cloud behind the page (#fx)
+// - pointer tilt on cards and the home art
+// - the interactive user network in the Users tab: profile icons only (#net)
+// Click a profile icon in the network to open that player's profile card.
 (function () {
   var API = "https://data.wisp.uno";
-  var c = document.getElementById("fx");
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var tx = 0, ty = 0, mx = 0, my = 0, cur = null, raf = 0;
+  var tx = 0, ty = 0, mx = 0, my = 0, cur = null, lastX = 0, lastY = 0;
   var tip = null;
 
   function tipShow(x, y, text) {
@@ -19,14 +20,15 @@
     tip.style.opacity = "1";
   }
   function tipHide() { if (tip) tip.style.opacity = "0"; }
+  function avSrc(p) {
+    if (!p) return "/favicon.png";
+    return /^(data:|https?:)/.test(p) ? p : API + p;
+  }
 
+  /* ---------- background point cloud ---------- */
+  var c = document.getElementById("fx");
   if (c) {
     var x = c.getContext("2d"), W = 0, H = 0, DPR = 1, pts = [];
-    var avs = [], avDots = {};
-    var host = document.createElement("div");
-    host.id = "fxav";
-    document.body.appendChild(host);
-
     var size = function () {
       DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = c.width = Math.floor(innerWidth * DPR);
@@ -39,70 +41,17 @@
       pts = [];
       var n = innerWidth < 700 ? 22 : 38, i;
       for (i = 0; i < n; i++) {
-        var y0 = 1 - (i + 0.5) / n * 2;           // even spread (Fibonacci sphere)
+        var y0 = 1 - (i + 0.5) / n * 2;
         var r0 = Math.sqrt(Math.max(0, 1 - y0 * y0));
         var a0 = i * 2.399963 + Math.random() * 0.5;
         var rr = 0.85 + Math.random() * 0.35;
         pts.push({ x: Math.cos(a0) * r0 * rr, y: y0 * rr, z: Math.sin(a0) * r0 * rr, r: 1.5 + Math.random() * 1.7 });
       }
-      placeAvatars();
     };
-
-    var avSrc = function (p) {
-      if (!p) return "/favicon.png";
-      return /^(data:|https?:)/.test(p) ? p : API + p;
-    };
-    var placeAvatars = function () {
-      if (!avs.length) return;
-      avDots = {};
-      var free = pts.map(function (_, i) { return i; });
-      avs.forEach(function (a) {
-        var n = users2dots(a), k;
-        a.dots = [];
-        for (k = 0; k < n && free.length; k++) {
-          var j = Math.floor(Math.random() * free.length);
-          var di = free.splice(j, 1)[0];
-          a.dots.push(di);
-          avDots[di] = 1;
-        }
-      });
-    };
-    var users2dots = function () {
-      var many = avs.length <= 2;
-      return (many ? 2 : 1) + (Math.random() < (many ? 0.4 : 0.25) ? 1 : 0);
-    };
-    var addUsers = function (us) {
-      us = (us || []).slice(0, 14);
-      avs.forEach(function (a) { a.el.remove(); });
-      avs = us.map(function (u) {
-        var el = document.createElement("button");
-        el.type = "button";
-        el.className = "fxu";
-        el.setAttribute("aria-label", "Open profile of " + (u.u || "player " + u.i));
-        var im = document.createElement("img");
-        im.alt = "";
-        im.loading = "lazy";
-        im.src = avSrc(u.p);
-        el.appendChild(im);
-        el.onclick = function () {
-          window.dispatchEvent(new CustomEvent("fxuser", { detail: u.i }));
-        };
-        el.onpointerenter = function () { tipShow(lastX, lastY, (u.u || "Player #" + u.i) + " - view profile"); };
-        el.onpointermove = function (e) { tipShow(e.clientX, e.clientY, (u.u || "Player #" + u.i) + " - view profile"); };
-        el.onpointerleave = tipHide;
-        host.appendChild(el);
-        return { id: u.i, el: el };
-      });
-      placeAvatars();
-    };
-    fetch(API + "/api/users").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (d && d.users) addUsers(d.users);
-    }).catch(function () {});
-
     var proj = [];
     var t = 0;
     var draw = function () {
-      raf = requestAnimationFrame(draw);
+      requestAnimationFrame(draw);
       if (document.hidden || document.body.classList.contains("play")) return;
       t += reduce ? 0 : 0.0016;
       mx += (tx - mx) * 0.06;
@@ -142,24 +91,177 @@
         g.addColorStop(1, "rgba(90,174,255,0)");
         x.fillStyle = g;
         x.beginPath(); x.arc(o.x, o.y, rad * 4.5, 0, Math.PI * 2); x.fill();
-        if (avDots[i]) {
-          x.strokeStyle = "rgba(150,205,255," + (0.55 * o.d).toFixed(3) + ")";
-          x.lineWidth = DPR * 1.4;
-          x.beginPath(); x.arc(o.x, o.y, rad * 2.4, 0, Math.PI * 2); x.stroke();
-        }
-      }
-      // profile icons sit on their dots
-      for (i = 0; i < avs.length; i++) {
-        var av = avs[i], at = av.dots && av.dots.length ? proj[av.dots[0]] : null;
-        if (!at) { av.el.style.display = "none"; continue; }
-        av.el.style.display = "";
-        av.el.style.transform = "translate(-50%,-50%) translate(" + (at.x / DPR).toFixed(1) + "px," + (at.y / DPR).toFixed(1) + "px) scale(" + (0.72 + 0.38 * at.d).toFixed(3) + ")";
-        av.el.style.opacity = (0.45 + 0.55 * at.d).toFixed(2);
-        av.el.style.zIndex = String(Math.round(at.d * 100));
       }
     };
     size(); make(); draw();
     addEventListener("resize", function () { size(); make(); });
+  }
+
+  /* ---------- interactive user network (Users tab) ---------- */
+  var net = document.getElementById("net"), nc = document.getElementById("netc"), host = document.getElementById("netav");
+  var netUsers = [], netNodes = [], netPts = [], nw = 0, nh = 0, ndpr = 1, nt = 0;
+  var netCtx = nc ? nc.getContext("2d") : null, netBuilt = false;
+
+  function sizeNet() {
+    if (!net || !nc) return;
+    var r = net.getBoundingClientRect();
+    nw = Math.max(1, r.width); nh = Math.max(1, r.height);
+    ndpr = Math.min(window.devicePixelRatio || 1, 2);
+    nc.width = Math.floor(nw * ndpr); nc.height = Math.floor(nh * ndpr);
+  }
+  function buildNet() {
+    if (!net || !nc) return;
+    sizeNet();
+    var count = Math.round(Math.max(24, Math.min(58, netUsers.length * 4 + 18)));
+    if (nw < 620) count = Math.min(count, 34);
+    netPts = [];
+    var i;
+    for (i = 0; i < count; i++) {
+      var y0 = 1 - (i + 0.5) / count * 2;
+      var r0 = Math.sqrt(Math.max(0, 1 - y0 * y0));
+      var a0 = i * 2.399963 + 0.7;
+      netPts.push({ x: Math.cos(a0) * r0, y: y0, z: Math.sin(a0) * r0, r: 1.2 + Math.random() * 1.3 });
+    }
+    // Spread each profile icon over an evenly spaced dot.
+    var used = {}, m = netNodes.length;
+    netNodes.forEach(function (n, k) {
+      var idx = Math.min(netPts.length - 1, Math.floor((k + 0.5) * netPts.length / Math.max(1, m)));
+      var guard = 0;
+      while (used[idx] && guard++ < netPts.length) idx = (idx + 1) % netPts.length;
+      used[idx] = 1;
+      n.idx = idx;
+    });
+    netBuilt = true;
+  }
+  function setUsers(us) {
+    netUsers = (us || []).slice(0, 60);
+    var cnt = document.getElementById("userCount");
+    if (cnt) cnt.innerHTML = "Users signed up: <b>" + netUsers.length + "</b>";
+    if (!net || !host) return;
+    host.innerHTML = "";
+    netNodes = netUsers.map(function (u) {
+      var el = document.createElement("button");
+      el.type = "button";
+      el.className = "netu";
+      el.setAttribute("aria-label", "Open profile of " + (u.u || "player " + u.i));
+      var im = document.createElement("img");
+      im.alt = "";
+      im.draggable = false;
+      im.src = avSrc(u.p);
+      el.appendChild(im);
+      el.onclick = function () {
+        window.dispatchEvent(new CustomEvent("fxuser", { detail: u.i }));
+      };
+      el.onpointerenter = function (e) { tipShow(e.clientX, e.clientY, (u.u || "Player #" + u.i) + " - view profile"); };
+      el.onpointermove = function (e) { tipShow(e.clientX, e.clientY, (u.u || "Player #" + u.i) + " - view profile"); };
+      el.onpointerleave = tipHide;
+      host.appendChild(el);
+      return { u: u, el: el, idx: 0 };
+    });
+    var none = document.getElementById("netNone");
+    if (none) none.hidden = netUsers.length > 0;
+    buildNet();
+  }
+  function refresh() {
+    fetch(API + "/api/users").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.users) setUsers(d.users); })
+      .catch(function () {});
+  }
+  window.playluNet = { refresh: refresh, setUsers: setUsers };
+
+  function drawNet() {
+    requestAnimationFrame(drawNet);
+    if (!net || !nc || !netCtx) return;
+    if (document.hidden || !document.body.classList.contains("users-mode")) return;
+    var rect = net.getBoundingClientRect();
+    if (rect.width < 2) return;
+    if (!netBuilt || Math.abs(rect.width - nw) > 1 || Math.abs(rect.height - nh) > 1) buildNet();
+    nt += reduce ? 0 : 0.0022;
+    var cx = netCtx, i, j, q;
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.clearRect(0, 0, nc.width, nc.height);
+    cx.setTransform(ndpr, 0, 0, ndpr, 0, 0);
+    var cy = Math.cos(nt + mx * 0.9), sy = Math.sin(nt + mx * 0.9);
+    var cp = Math.cos(my * 0.7), sp = Math.sin(my * 0.7);
+    var f = Math.min(nw, nh) * 0.62, dist = 3.0, proj = [];
+    for (i = 0; i < netPts.length; i++) {
+      var p = netPts[i];
+      var x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy;
+      var y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp;
+      var kk = f / (dist + z2);
+      var d = Math.max(0, Math.min(1, (1.6 - z2) / 3.2));
+      proj.push({ x: nw / 2 + x1 * kk, y: nh / 2 + y1 * kk, d: d });
+    }
+    // soft links between dots
+    var lim = Math.min(nw, nh) * 0.26;
+    cx.lineWidth = 0.7;
+    for (i = 0; i < proj.length; i++) {
+      var pa = proj[i];
+      for (j = i + 1; j < Math.min(proj.length, i + 4); j++) {
+        var pb = proj[j], dx = pa.x - pb.x, dy = pa.y - pb.y, d2 = dx * dx + dy * dy;
+        if (d2 < lim * lim) {
+          cx.strokeStyle = "rgba(90,174,255," + (0.11 * (pa.d + pb.d)).toFixed(3) + ")";
+          cx.beginPath(); cx.moveTo(pa.x, pa.y); cx.lineTo(pb.x, pb.y); cx.stroke();
+        }
+      }
+    }
+    // stronger links between profile icons (the network)
+    var alim = Math.min(nw, nh) * 0.42;
+    for (i = 0; i < netNodes.length; i++) {
+      var na = netNodes[i], qa = proj[na.idx];
+      if (!qa) continue;
+      for (q = i + 1; q < netNodes.length; q++) {
+        var nb = netNodes[q], qb = proj[nb.idx];
+        if (!qb) continue;
+        var ax = qa.x - qb.x, ay = qa.y - qb.y, ad = ax * ax + ay * ay;
+        if (ad < alim * alim) {
+          var al = (0.32 * (qa.d + qb.d)).toFixed(3);
+          var lg = cx.createLinearGradient(qa.x, qa.y, qb.x, qb.y);
+          lg.addColorStop(0, "rgba(150,205,255," + al + ")");
+          lg.addColorStop(1, "rgba(90,174,255," + al + ")");
+          cx.strokeStyle = lg;
+          cx.lineWidth = 1.1;
+          cx.beginPath(); cx.moveTo(qa.x, qa.y); cx.lineTo(qb.x, qb.y); cx.stroke();
+        }
+      }
+    }
+    // glowing dots
+    for (i = 0; i < proj.length; i++) {
+      var o = proj[i], rad = netPts[i].r * (0.55 + o.d);
+      var g = cx.createRadialGradient(o.x, o.y, 0, o.x, o.y, rad * 4.5);
+      g.addColorStop(0, "rgba(210,235,255," + (0.9 * o.d).toFixed(3) + ")");
+      g.addColorStop(0.35, "rgba(90,174,255," + (0.4 * o.d).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(90,174,255,0)");
+      cx.fillStyle = g;
+      cx.beginPath(); cx.arc(o.x, o.y, rad * 4.5, 0, Math.PI * 2); cx.fill();
+    }
+    // icon rings with a slow pulse
+    for (i = 0; i < netNodes.length; i++) {
+      var nd = netNodes[i], po = proj[nd.idx];
+      if (!po) continue;
+      var ring = 25 * (0.55 + 0.55 * po.d);
+      cx.strokeStyle = "rgba(150,205,255," + (0.2 + 0.55 * po.d).toFixed(3) + ")";
+      cx.lineWidth = 1.6;
+      cx.beginPath(); cx.arc(po.x, po.y, ring, 0, Math.PI * 2); cx.stroke();
+      var pulse = ((nt * 3 + i * 0.37) % 1);
+      cx.strokeStyle = "rgba(150,205,255," + (0.35 * (1 - pulse) * po.d).toFixed(3) + ")";
+      cx.lineWidth = 1.2;
+      cx.beginPath(); cx.arc(po.x, po.y, ring + pulse * 12, 0, Math.PI * 2); cx.stroke();
+    }
+    // profile icons sit on their dots
+    for (i = 0; i < netNodes.length; i++) {
+      var n2 = netNodes[i], at = proj[n2.idx];
+      if (!at) { n2.el.style.display = "none"; continue; }
+      n2.el.style.display = "";
+      var sc = 0.6 + 0.52 * at.d;
+      n2.el.style.transform = "translate(-50%,-50%) translate(" + at.x.toFixed(1) + "px," + at.y.toFixed(1) + "px) scale(" + sc.toFixed(3) + ")";
+      n2.el.style.opacity = (0.35 + 0.65 * at.d).toFixed(2);
+      n2.el.style.zIndex = String(Math.round(at.d * 100));
+    }
+  }
+  if (net) {
+    refresh();
+    drawNet();
   }
 
   // Pointer tilt on cards, tiles, and the home art.
@@ -168,7 +270,6 @@
     if (!el) return;
     el.style.transform = "";
   };
-  var lastX = 0, lastY = 0;
   addEventListener("pointermove", function (e) {
     lastX = e.clientX; lastY = e.clientY;
     tx = e.clientX / innerWidth - 0.5;
