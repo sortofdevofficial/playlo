@@ -2,13 +2,13 @@
 // Data: playlu.db (SQLite) + images/ folder for profile pictures.
 // Short names:
 //   users(i=id, u=username, e=email, h=password hash, p=picture path)
-//   dev(i=row, id=user id, d=device, t=time)  -> full login history; first row = joined date
+//   dev(i=row, id=user id, d=device, ip=ip address, t=time)  -> device history; first row = joined date
 //   pending(e=email, h=password hash, c=code, x=expires, s=sent, n=tries)
 // Gmail addresses are saved without "@gmail.com" and get it back in code when read.
-// Login tokens are NOT saved in the database. The token is signed with a server secret
-// and stays only on the device (localStorage). The database only saves the device history.
+// There are no login tokens and no server secret. A device is known by its IP address:
+// if this IP is saved in dev for a user, the page loads that user.
 const express = require("express");
-const { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } = require("node:crypto");
+const { randomBytes, randomInt, scryptSync, timingSafeEqual } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -38,6 +38,7 @@ const SCHEMA = `
     i INTEGER PRIMARY KEY AUTOINCREMENT,
     id INTEGER NOT NULL,
     d TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '',
     t INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS pending (
@@ -59,26 +60,16 @@ const BREVO_KEY = process.env.BREVO_KEY || "";
 const BREVO_FROM = process.env.BREVO_FROM || ADMIN_EMAIL;
 const BREVO_API = process.env.BREVO_API || "https://api.brevo.com/v3/smtp/email";
 const app = express();
+app.set("trust proxy", true);
 app.use(express.json({ limit: "300kb" }));
 app.use((req, res, next) => {
   res.set("Access-Control-Allow-Origin", "*");
-  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-key");
+  res.set("Access-Control-Allow-Headers", "Content-Type, x-uid, x-admin-key");
   res.set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
 app.use("/images", express.static(IMG_DIR, { maxAge: "30d" }));
-
-// Server secret for signing tokens (kept in secret.txt next to this file, or env SECRET).
-const SEC_FILE = path.join(__dirname, "secret.txt");
-let SECRET = process.env.SECRET || "";
-if (!SECRET) {
-  try { SECRET = fs.readFileSync(SEC_FILE, "utf8").trim(); } catch {}
-  if (!SECRET) {
-    SECRET = randomBytes(32).toString("hex");
-    try { fs.writeFileSync(SEC_FILE, SECRET); } catch {}
-  }
-}
 
 const now = () => Math.floor(Date.now() / 1000);
 const hash = (pw, salt) => scryptSync(String(pw), salt, 32).toString("hex");
@@ -124,20 +115,27 @@ const pack = (r) => {
   const a = firstLast(r.i);
   return { i: r.i, u: r.u || "", p: r.p || "", e: decE(r.e), j: a.j || 0, l: a.l || 0, a: isAdminEmail(r.e) ? 1 : 0 };
 };
-// A login adds a history row to dev and makes a signed token for the device. No token is saved in the database.
-const sign = (s) => createHmac("sha256", SECRET).update(s).digest("hex").slice(0, 32);
-const makeTok = (uid) => { const p = uid + "." + (now() + 60 * 86400); return p + "." + sign(p); };
-const tokenUser = (tk) => {
-  const [sid, sx, sg] = String(tk || "").split(".");
-  const id = Number(sid), x = Number(sx);
-  if (!Number.isInteger(id) || id < 1 || !x || x <= now() || !sg) return undefined;
-  const a = Buffer.from(sign(sid + "." + sx)), b = Buffer.from(sg);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return undefined;
-  return userById(id);
+// Device IP from the request (works behind the Wispbyte proxy).
+const clientIp = (req) => {
+  const raw = String(req.ip || req.socket?.remoteAddress || "");
+  return raw.replace(/^::ffff:/, "").split(",")[0].trim();
 };
+// Find the user saved for this IP. With uid, only that user is checked (two users can share one IP).
+const devUser = (req, uid) => {
+  const ip = clientIp(req);
+  if (!ip) return undefined;
+  if (uid !== undefined && uid !== null && uid !== "") {
+    const id = Number(uid);
+    if (!Number.isInteger(id) || id < 1) return undefined;
+    const d = q1("SELECT i FROM dev WHERE id = ? AND ip = ? ORDER BY t DESC, i DESC LIMIT 1", id, ip);
+    return d ? userById(id) : undefined;
+  }
+  const d = q1("SELECT id FROM dev WHERE ip = ? ORDER BY t DESC, i DESC LIMIT 1", ip);
+  return d ? userById(d.id) : undefined;
+};
+// A login adds one history row with the device name and the IP.
 const newDev = (uid, req, extra = {}) => {
-  run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", uid, extra.d || devName(req.headers["user-agent"] || ""), extra.t || now());
-  return makeTok(uid);
+  run("INSERT INTO dev(id, d, ip, t) VALUES(?,?,?,?)", uid, extra.d || devName(req.headers["user-agent"] || ""), clientIp(req), extra.t || now());
 };
 
 // One-time moves into the new short tables.
@@ -181,7 +179,15 @@ const newDev = (uid, req, extra = {}) => {
       console.log("removed tokens from dev table (tokens now stay on the device)");
     } catch (e) { db.exec("ROLLBACK"); console.log("dev table move failed:", e.message); }
   }
+  // Older dev table had no ip column: add it (old rows keep an empty IP).
+  if (!qa("PRAGMA table_info(dev)").some((c) => c.name === "ip")) {
+    db.exec("ALTER TABLE dev ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
+  }
   db.exec("CREATE INDEX IF NOT EXISTS dev_id ON dev(id)");
+  db.exec("CREATE INDEX IF NOT EXISTS dev_ip ON dev(ip, id)");
+  // Tokens and the server secret are not used now: remove the old secret file once.
+  const OLD_SECRET = path.join(__dirname, "secret.txt");
+  if (fs.existsSync(OLD_SECRET)) { try { fs.unlinkSync(OLD_SECRET); console.log("removed old secret.txt (no tokens now)"); } catch {} }
   // B) Very old d.json: copy it once, then remove it. Accounts stay only in playlu.db.
   const OLD_JSON = path.join(__dirname, "d.json");
   if (!fs.existsSync(OLD_JSON)) return;
@@ -216,13 +222,9 @@ const newDev = (uid, req, extra = {}) => {
 })();
 
 function need(req, res, next) {
-  const h = req.headers.authorization || "";
-  const tk = h.startsWith("Bearer ") ? h.slice(7) : "";
-  if (!tk) return res.status(401).json({ error: "sign in first" });
-  const r = tokenUser(tk);
+  const r = devUser(req, req.headers["x-uid"]);
   if (!r) return res.status(401).json({ error: "sign in first" });
   req.id = r.i;
-  req.tok = tk;
   next();
 }
 
@@ -287,9 +289,9 @@ app.post("/api/verify", (req, res) => {
   const info = run("INSERT INTO users(u, e, h, p) VALUES(?,?,?,?)", "", e, v.h, "");
   const id = Number(info.lastInsertRowid);
   run("DELETE FROM pending WHERE e = ?", e);
-  const tk = newDev(id, req);
+  newDev(id, req);
   console.log("verify ok:", decE(e), "id", id);
-  res.json({ ...pack(userById(id)), t: tk });
+  res.json(pack(userById(id)));
 });
 
 app.post("/api/login", (req, res) => {
@@ -298,12 +300,33 @@ app.post("/api/login", (req, res) => {
   if (!r) return res.status(401).json({ error: "wrong email or password" });
   const [salt, hex] = String(r.h || "").split(":");
   if (!salt || !hex || !same(hash(p, salt), hex)) return res.status(401).json({ error: "wrong email or password" });
-  const tk = newDev(r.i, req);
-  res.json({ ...pack(r), t: tk });
+  newDev(r.i, req);
+  res.json(pack(r));
 });
 
-// Sign out: the device drops its token. Nothing in the database changes.
-app.post("/api/logout", (req, res) => res.json({ ok: 1 }));
+// Sign out: remove this IP from this user's device rows so the next load does not sign in again.
+app.post("/api/logout", (req, res) => {
+  const ip = clientIp(req), id = Number(req.headers["x-uid"] || req.body?.id) || 0;
+  if (ip) {
+    if (id > 0) run("DELETE FROM dev WHERE id = ? AND ip = ?", id, ip);
+    else run("DELETE FROM dev WHERE ip = ?", ip);
+  }
+  res.json({ ok: 1 });
+});
+
+// Page load: if this IP is saved for a user, sign the device in. Also saves the load time.
+app.post("/api/device", (req, res) => {
+  const ip = clientIp(req), t = now();
+  if (!ip) return res.json(null);
+  const want = Number(req.body?.id) || 0;
+  const d = want > 0
+    ? q1("SELECT i, id, t FROM dev WHERE id = ? AND ip = ? ORDER BY t DESC, i DESC LIMIT 1", want, ip)
+    : q1("SELECT i, id, t FROM dev WHERE ip = ? ORDER BY t DESC, i DESC LIMIT 1", ip);
+  const r = d && userById(d.id);
+  if (!r) return res.json(null);
+  if (t - (d.t || 0) > 60) run("INSERT INTO dev(id, d, ip, t) VALUES(?,?,?,?)", r.i, devName(req.headers["user-agent"] || ""), ip, t);
+  res.json(pack(r));
+});
 
 app.get("/api/me", need, (req, res) => res.json(pack(userById(req.id))));
 
@@ -339,17 +362,15 @@ app.put("/api/users/:id", need, (req, res) => {
 });
 
 // ---- Admin: the ADMIN_EMAIL account (signed in with its Playlu password) can open /admin and edit data. ----
-const adminTok = (req) => {
-  const h = req.headers.authorization || "";
-  const tk = h.startsWith("Bearer ") ? h.slice(7) : "";
-  const r = tokenUser(tk);
-  return r && isAdminEmail(r.e) ? tk : "";
+const isAdmin = (req) => {
+  if (ADMIN_KEY && String(req.headers["x-admin-key"] || "") === ADMIN_KEY) return true;
+  const r = devUser(req, req.headers["x-uid"]);
+  return !!(r && isAdminEmail(r.e));
 };
-const isAdmin = (req) => !!(adminTok(req) || (ADMIN_KEY && String(req.headers["x-admin-key"] || "") === ADMIN_KEY));
 
 app.get("/api/admin/users", (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ error: "wrong admin key" });
-  res.json({ users: qa("SELECT * FROM users ORDER BY i").map((r) => ({ ...pack(r), dv: qa("SELECT d, t FROM dev WHERE id = ? ORDER BY t DESC", r.i) })) });
+  res.json({ users: qa("SELECT * FROM users ORDER BY i").map((r) => ({ ...pack(r), dv: qa("SELECT d, ip, t FROM dev WHERE id = ? ORDER BY t DESC", r.i) })) });
 });
 
 app.put("/api/admin/users/:id", (req, res) => {
@@ -400,16 +421,16 @@ const ADMIN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name=
 var $=function(s){return document.querySelector(s)};
 var T=function(){return localStorage.getItem("playlu_adm")||""};
 var st=function(m){$("#st").textContent=m};
-var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json",Authorization:"Bearer "+T()};var r=await fetch(p,o),j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||r.status);return j};
+var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json","x-uid":T()};var r=await fetch(p,o),j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||r.status);return j};
 var a=function(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var dt=function(t){return t?new Date(t*1000).toLocaleString():"-"};
 var img=function(p){if(!p)return "";var u=p.indexOf("data:")===0||p.indexOf("http")===0?p:"/"+p.replace(/^\\//,"");return '<img src="'+a(u)+'">'};
-var devs=function(dv){return dv&&dv.length?'<div class="dv">'+dv.map(function(x){return '<div>'+a(dt(x.t))+' - '+a(x.d||"unknown")+'</div>'}).join("")+'</div>':"-"};
-async function login(){try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value.trim(),pass:$("#pw").value})}).then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||x.status);return j})});if(!r.a)throw new Error("this account is not the admin");localStorage.setItem("playlu_adm",r.t);$("#pw").value="";$("#login").hidden=true;$("#bar").hidden=false;load()}catch(e){$("#st0").textContent=e.message}}
-function logout(){localStorage.removeItem("playlu_adm");location.reload()}
+var devs=function(dv){return dv&&dv.length?'<div class="dv">'+dv.map(function(x){return '<div>'+a(dt(x.t))+' - '+a(x.d||"unknown")+(x.ip?' - '+a(x.ip):'')+'</div>'}).join("")+'</div>':"-"};
+async function login(){try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value.trim(),pass:$("#pw").value})}).then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||x.status);return j})});if(!r.a)throw new Error("this account is not the admin");localStorage.setItem("playlu_adm",r.i);$("#pw").value="";$("#login").hidden=true;$("#bar").hidden=false;load()}catch(e){$("#st0").textContent=e.message}}
+function logout(){fetch("/api/logout",{method:"POST",headers:{"Content-Type":"application/json","x-uid":T()}}).catch(function(){}).then(function(){localStorage.removeItem("playlu_adm");location.reload()})}
 async function edit(id){var tr=$("#u"+id),b={u:tr.querySelector(".nu").value.trim(),e:tr.querySelector(".ne").value.trim(),i:tr.querySelector(".ni").value.trim()},np=tr.querySelector(".np").value;if(np)b.pw=np;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify(b)});st("Saved #"+id);load()}catch(e){st(e.message)}}
 async function del(id){if(!confirm("Delete user #"+id+"?"))return;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify({del:1})});st("Deleted #"+id);load()}catch(e){st(e.message)}}
-async function load(){st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Devices (login history)</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+devs(x.dv)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message);localStorage.removeItem("playlu_adm")}}
+async function load(){st("Loading...");try{var d=await api("/api/admin/users"),h='<tr><th>ID</th><th>Picture</th><th>Username</th><th>Email</th><th>Picture URL / data</th><th>New password</th><th>Devices (IP and load history)</th><th></th></tr>';$("#t").innerHTML=h+d.users.map(function(x){return '<tr id="u'+x.i+'"><td>'+x.i+'</td><td>'+img(x.p)+'</td><td><input class="nu" value="'+a(x.u)+'"></td><td><input class="ne" value="'+a(x.e)+'"></td><td><input class="ni" value="'+a(x.p)+'"></td><td><input class="np" type="password" placeholder="keep"></td><td>'+devs(x.dv)+'</td><td><button onclick="edit(\\''+x.i+'\\')">Save</button> <button onclick="del(\\''+x.i+'\\')">Delete</button></td></tr>'}).join("");st(d.users.length+" users")}catch(e){st(e.message);localStorage.removeItem("playlu_adm")}}
 if(T()){$("#login").hidden=true;$("#bar").hidden=false;load()}
 </script></body></html>`;
 app.get("/admin", (req, res) => res.type("html").send(ADMIN_PAGE));
