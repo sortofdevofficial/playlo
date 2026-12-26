@@ -2,8 +2,7 @@
 // Data: playlu.db (SQLite) + images/ folder for profile pictures.
 // Short names:
 //   users(i=id, u=username, e=email, h=password hash, p=picture path, j=first time at Playlu, l=last login at Playlu)
-//   games(i=game id, n=game name) -> game 1 = Bonkly
-//   save(u=user id, g=game id, p=playtime, k=kills, s=best time, f=first time at game, l=last time at game)
+//   games: fixed in code, game 1 = Bonkly (see GAMES)//   save(u=user id, g=game id, p=playtime, k=kills, s=best time, f=first time at game, l=last time at game)
 //   dev(i=row, id=user id, d=device, ip=ip address, t=time)  -> device history
 //   pending(e=email, h=password hash, c=code, x=expires, s=sent, n=tries)
 // Gmail addresses are saved without "@gmail.com" and get it back in code when read.
@@ -28,6 +27,7 @@ const DB_FILE = path.join(__dirname, "playlu.db");
 const IMG_DIR = path.join(__dirname, "images");
 fs.mkdirSync(IMG_DIR, { recursive: true });
 const db = new DatabaseSync(DB_FILE);
+const GAMES = { 1: "Bonkly" };
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     i INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,10 +52,6 @@ const SCHEMA = `
     x INTEGER NOT NULL,
     s INTEGER NOT NULL,
     n INTEGER NOT NULL DEFAULT 0
-  );
-  CREATE TABLE IF NOT EXISTS games (
-    i INTEGER PRIMARY KEY,
-    n TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS save (
     u INTEGER NOT NULL,
@@ -160,9 +156,6 @@ const newDev = (uid, req, extra = {}) => {
 };
 
 db.exec(SCHEMA);
-for (const c of ["j", "l"]) if (!qa("PRAGMA table_info(users)").some((x) => x.name === c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
-for (const [c, d] of [["d", "''"], ["ip", "''"]]) if (!qa("PRAGMA table_info(dev)").some((x) => x.name === c)) db.exec(`ALTER TABLE dev ADD COLUMN ${c} TEXT NOT NULL DEFAULT ${d}`);
-run("INSERT OR IGNORE INTO games(i, n) VALUES(1, 'Bonkly')");
 
 function need(req, res, next) {
   const r = devUser(req, req.headers["x-uid"]);
@@ -284,14 +277,14 @@ app.get("/api/users", (req, res) => {
   res.json({ users: qa("SELECT i, u, p, j, l FROM users ORDER BY i").map((r) => ({ i: r.i, u: r.u || "", p: r.p || "", j: r.j || 0, l: r.l || 0 })) });
 });
 
-// Games list: id + name. Bonkly is game 1.
-app.get("/api/games", (req, res) => res.json({ games: qa("SELECT i, n FROM games ORDER BY i") }));
+// Games list: id + name from GAMES.
+app.get("/api/games", (req, res) => res.json({ games: Object.entries(GAMES).map(([i, n]) => ({ i: Number(i), n })) }));
 
 // Saves of one user, keyed by game id: { "1": { n, p, k, s, f, l } }
 const gameSaves = (id) => {
   const out = {};
-  for (const x of qa("SELECT s.g, g.n, s.p, s.k, s.s, s.f, s.l FROM save s JOIN games g ON g.i = s.g WHERE s.u = ? ORDER BY s.g", id)) {
-    out[x.g] = { n: x.n, p: x.p, k: x.k, s: x.s, f: x.f, l: x.l };
+  for (const x of qa("SELECT g, p, k, s, f, l FROM save WHERE u = ? ORDER BY g", id)) {
+    out[x.g] = { n: GAMES[x.g] || "Game " + x.g, p: x.p, k: x.k, s: x.s, f: x.f, l: x.l };
   }
   return out;
 };
@@ -309,7 +302,7 @@ app.post("/api/users/:id/save", need, (req, res) => {
   if (r.i !== req.id) return res.status(403).json({ error: "forbidden" });
   const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
   const g = n(req.body?.g) || 1, t = now();
-  if (!q1("SELECT i FROM games WHERE i = ?", g)) return res.status(400).json({ error: "unknown game" });
+  if (!GAMES[g]) return res.status(400).json({ error: "unknown game" });
   run(`INSERT INTO save(u, g, p, k, s, f, l) VALUES(?,?,?,?,?,?,?)
        ON CONFLICT(u, g) DO UPDATE SET p = p + excluded.p, k = k + excluded.k, s = MAX(s, excluded.s), l = excluded.l`,
     r.i, g, n(req.body?.p), n(req.body?.k), n(req.body?.s), t, t);
