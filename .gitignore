@@ -2,3 +2,7 @@ server/node_modules/
 server/package-lock.json
 server/d.json
 server/.env
+server/playlu.db
+server/playlu.db-journal
+server/playlu.db-wal
+server/playlu.db-shm
