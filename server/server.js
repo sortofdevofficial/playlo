@@ -2,11 +2,13 @@
 // Data: playlu.db (SQLite) + images/ folder for profile pictures.
 // Short names:
 //   users(i=id, u=username, e=email, h=password hash, p=picture path)
-//   dev(i=row, id=user id, d=device, t=time, k=token, x=token expiry)  -> full login history; first row = joined date
+//   dev(i=row, id=user id, d=device, t=time)  -> full login history; first row = joined date
 //   pending(e=email, h=password hash, c=code, x=expires, s=sent, n=tries)
 // Gmail addresses are saved without "@gmail.com" and get it back in code when read.
+// Login tokens are NOT saved in the database. The token is signed with a server secret
+// and stays only on the device (localStorage). The database only saves the device history.
 const express = require("express");
-const { randomBytes, randomInt, scryptSync, timingSafeEqual } = require("node:crypto");
+const { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -36,12 +38,8 @@ const SCHEMA = `
     i INTEGER PRIMARY KEY AUTOINCREMENT,
     id INTEGER NOT NULL,
     d TEXT NOT NULL DEFAULT '',
-    t INTEGER NOT NULL,
-    k TEXT NOT NULL DEFAULT '',
-    x INTEGER NOT NULL DEFAULT 0
+    t INTEGER NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS dev_id ON dev(id);
-  CREATE INDEX IF NOT EXISTS dev_k ON dev(k);
   CREATE TABLE IF NOT EXISTS pending (
     e TEXT PRIMARY KEY,
     h TEXT NOT NULL,
@@ -70,6 +68,17 @@ app.use((req, res, next) => {
   next();
 });
 app.use("/images", express.static(IMG_DIR, { maxAge: "30d" }));
+
+// Server secret for signing tokens (kept in secret.txt next to this file, or env SECRET).
+const SEC_FILE = path.join(__dirname, "secret.txt");
+let SECRET = process.env.SECRET || "";
+if (!SECRET) {
+  try { SECRET = fs.readFileSync(SEC_FILE, "utf8").trim(); } catch {}
+  if (!SECRET) {
+    SECRET = randomBytes(32).toString("hex");
+    try { fs.writeFileSync(SEC_FILE, SECRET); } catch {}
+  }
+}
 
 const now = () => Math.floor(Date.now() / 1000);
 const hash = (pw, salt) => scryptSync(String(pw), salt, 32).toString("hex");
@@ -115,15 +124,21 @@ const pack = (r) => {
   const a = firstLast(r.i);
   return { i: r.i, u: r.u || "", p: r.p || "", e: decE(r.e), j: a.j || 0, l: a.l || 0, a: isAdminEmail(r.e) ? 1 : 0 };
 };
-// A login adds a row to dev with a fresh token. On sign out or expiry the token is cleared, the row stays.
-const newDev = (uid, req, extra = {}) => {
-  const t = now();
-  run("UPDATE dev SET k = '', x = 0 WHERE k != '' AND x <= ?", t);
-  const k = randomBytes(24).toString("hex");
-  run("INSERT INTO dev(id, d, t, k, x) VALUES(?,?,?,?,?)", uid, extra.d || devName(req.headers["user-agent"] || ""), extra.t || t, k, t + 60 * 86400);
-  return k;
+// A login adds a history row to dev and makes a signed token for the device. No token is saved in the database.
+const sign = (s) => createHmac("sha256", SECRET).update(s).digest("hex").slice(0, 32);
+const makeTok = (uid) => { const p = uid + "." + (now() + 60 * 86400); return p + "." + sign(p); };
+const tokenUser = (tk) => {
+  const [sid, sx, sg] = String(tk || "").split(".");
+  const id = Number(sid), x = Number(sx);
+  if (!Number.isInteger(id) || id < 1 || !x || x <= now() || !sg) return undefined;
+  const a = Buffer.from(sign(sid + "." + sx)), b = Buffer.from(sg);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return undefined;
+  return userById(id);
 };
-const tokenUser = (tk) => (tk ? q1("SELECT u.*, v.i AS v_i, v.x AS v_x FROM dev v JOIN users u ON u.i = v.id WHERE v.k = ?", tk) : undefined);
+const newDev = (uid, req, extra = {}) => {
+  run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", uid, extra.d || devName(req.headers["user-agent"] || ""), extra.t || now());
+  return makeTok(uid);
+};
 
 // One-time moves into the new short tables.
 (function migrate() {
@@ -132,9 +147,10 @@ const tokenUser = (tk) => (tk ? q1("SELECT u.*, v.i AS v_i, v.x AS v_x FROM dev 
   const cols = qa("PRAGMA table_info(users)").map((c) => c.name);
   if (cols.length && cols.includes("email") && !cols.includes("e")) {
     const ou = qa("SELECT * FROM users ORDER BY id");
-    const ot = qa("PRAGMA table_info(tokens)").length ? qa("SELECT * FROM tokens") : [];
-    const op = qa("PRAGMA table_info(pending)").length ? qa("SELECT * FROM pending") : [];
-    db.exec("DROP TABLE users; DROP TABLE tokens; DROP TABLE pending;");
+    const hasT = qa("PRAGMA table_info(tokens)").length > 0;
+    const hasP = qa("PRAGMA table_info(pending)").length > 0;
+    const op = hasP ? qa("SELECT * FROM pending") : [];
+    db.exec("DROP TABLE users;" + (hasT ? " DROP TABLE tokens;" : "") + (hasP ? " DROP TABLE pending;" : ""));
     db.exec(SCHEMA);
     db.exec("BEGIN");
     try {
@@ -143,9 +159,6 @@ const tokenUser = (tk) => (tk ? q1("SELECT u.*, v.i AS v_i, v.x AS v_x FROM dev 
         const id = Number(info.lastInsertRowid);
         if (r.joined) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "first login", r.joined);
         if (r.last_login && r.last_login > (r.joined || 0)) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "last login", r.last_login);
-      }
-      for (const s of ot) {
-        if (s.expires > t) run("INSERT INTO dev(id, d, t, k, x) VALUES(?,?,?,?,?)", s.user_id, "signed in", Math.max(0, s.expires - 60 * 86400), s.token, s.expires);
       }
       for (const v of op) {
         if (v.expires > t) run("INSERT INTO pending(e, h, c, x, s, n) VALUES(?,?,?,?,?,?)", encE(v.email), v.hash, String(v.code), v.expires, v.sent || t, v.tries || 0);
@@ -156,6 +169,19 @@ const tokenUser = (tk) => (tk ? q1("SELECT u.*, v.i AS v_i, v.x AS v_x FROM dev 
   } else {
     db.exec(SCHEMA);
   }
+  // Short schema from before: remove token columns k, x from dev. Tokens stay only on devices now.
+  if (qa("PRAGMA table_info(dev)").some((c) => c.name === "k")) {
+    db.exec("BEGIN");
+    try {
+      db.exec("ALTER TABLE dev RENAME TO dev_old");
+      db.exec("CREATE TABLE dev (i INTEGER PRIMARY KEY AUTOINCREMENT, id INTEGER NOT NULL, d TEXT NOT NULL DEFAULT '', t INTEGER NOT NULL)");
+      db.exec("INSERT INTO dev(i, id, d, t) SELECT i, id, d, t FROM dev_old ORDER BY i");
+      db.exec("DROP TABLE dev_old");
+      db.exec("COMMIT");
+      console.log("removed tokens from dev table (tokens now stay on the device)");
+    } catch (e) { db.exec("ROLLBACK"); console.log("dev table move failed:", e.message); }
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS dev_id ON dev(id)");
   // B) Very old d.json: copy it once, then remove it. Accounts stay only in playlu.db.
   const OLD_JSON = path.join(__dirname, "d.json");
   if (!fs.existsSync(OLD_JSON)) return;
@@ -177,8 +203,8 @@ const tokenUser = (tk) => (tk ? q1("SELECT u.*, v.i AS v_i, v.x AS v_x FROM dev 
       if (r.j) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "first login", r.j);
       if (r.l && r.l > (r.j || 0)) run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", id, "last login", r.l);
     }
-    for (const [tk, s] of Object.entries(d.t || {})) {
-      if (s.x > t && map[s.i]) { run("INSERT INTO dev(id, d, t, k, x) VALUES(?,?,?,?,?)", map[s.i], "signed in", Math.max(0, s.x - 60 * 86400), tk, s.x); nt++; }
+    for (const [, s] of Object.entries(d.t || {})) {
+      if (s.x > t && map[s.i]) { run("INSERT INTO dev(id, d, t) VALUES(?,?,?)", map[s.i], "signed in", Math.max(0, s.x - 60 * 86400)); nt++; }
     }
     for (const [e, v] of Object.entries(d.v || {})) {
       if (v.x > t && v.c) { run("INSERT OR REPLACE INTO pending(e, h, c, x, s, n) VALUES(?,?,?,?,?,?)", encE(e), v.h, String(v.c), v.x, v.s || t, v.n || 0); np++; }
@@ -194,10 +220,7 @@ function need(req, res, next) {
   const tk = h.startsWith("Bearer ") ? h.slice(7) : "";
   if (!tk) return res.status(401).json({ error: "sign in first" });
   const r = tokenUser(tk);
-  if (!r || r.v_x <= now()) {
-    if (r) run("UPDATE dev SET k = '', x = 0 WHERE i = ?", r.v_i);
-    return res.status(401).json({ error: r ? "session expired" : "sign in first" });
-  }
+  if (!r) return res.status(401).json({ error: "sign in first" });
   req.id = r.i;
   req.tok = tk;
   next();
@@ -279,10 +302,8 @@ app.post("/api/login", (req, res) => {
   res.json({ ...pack(r), t: tk });
 });
 
-app.post("/api/logout", need, (req, res) => {
-  run("UPDATE dev SET k = '', x = 0 WHERE k = ?", req.tok);
-  res.json({ ok: 1 });
-});
+// Sign out: the device drops its token. Nothing in the database changes.
+app.post("/api/logout", (req, res) => res.json({ ok: 1 }));
 
 app.get("/api/me", need, (req, res) => res.json(pack(userById(req.id))));
 
@@ -322,13 +343,13 @@ const adminTok = (req) => {
   const h = req.headers.authorization || "";
   const tk = h.startsWith("Bearer ") ? h.slice(7) : "";
   const r = tokenUser(tk);
-  return r && r.v_x > now() && isAdminEmail(r.e) ? tk : "";
+  return r && isAdminEmail(r.e) ? tk : "";
 };
 const isAdmin = (req) => !!(adminTok(req) || (ADMIN_KEY && String(req.headers["x-admin-key"] || "") === ADMIN_KEY));
 
 app.get("/api/admin/users", (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ error: "wrong admin key" });
-  res.json({ users: qa("SELECT * FROM users ORDER BY i").map((r) => ({ ...pack(r), dv: qa("SELECT d, t, k FROM dev WHERE id = ? ORDER BY t DESC", r.i) })) });
+  res.json({ users: qa("SELECT * FROM users ORDER BY i").map((r) => ({ ...pack(r), dv: qa("SELECT d, t FROM dev WHERE id = ? ORDER BY t DESC", r.i) })) });
 });
 
 app.put("/api/admin/users/:id", (req, res) => {
@@ -383,7 +404,7 @@ var api=async function(p,o){o=o||{};o.headers={"Content-Type":"application/json"
 var a=function(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var dt=function(t){return t?new Date(t*1000).toLocaleString():"-"};
 var img=function(p){if(!p)return "";var u=p.indexOf("data:")===0||p.indexOf("http")===0?p:"/"+p.replace(/^\\//,"");return '<img src="'+a(u)+'">'};
-var devs=function(dv){return dv&&dv.length?'<div class="dv">'+dv.map(function(x){return '<div>'+a(dt(x.t))+' - '+a(x.d||"unknown")+(x.k?' <span class="on">(signed in)</span>':'')+'</div>'}).join("")+'</div>':"-"};
+var devs=function(dv){return dv&&dv.length?'<div class="dv">'+dv.map(function(x){return '<div>'+a(dt(x.t))+' - '+a(x.d||"unknown")+'</div>'}).join("")+'</div>':"-"};
 async function login(){try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value.trim(),pass:$("#pw").value})}).then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||x.status);return j})});if(!r.a)throw new Error("this account is not the admin");localStorage.setItem("playlu_adm",r.t);$("#pw").value="";$("#login").hidden=true;$("#bar").hidden=false;load()}catch(e){$("#st0").textContent=e.message}}
 function logout(){localStorage.removeItem("playlu_adm");location.reload()}
 async function edit(id){var tr=$("#u"+id),b={u:tr.querySelector(".nu").value.trim(),e:tr.querySelector(".ne").value.trim(),i:tr.querySelector(".ni").value.trim()},np=tr.querySelector(".np").value;if(np)b.pw=np;try{await api("/api/admin/users/"+id,{method:"PUT",body:JSON.stringify(b)});st("Saved #"+id);load()}catch(e){st(e.message)}}
