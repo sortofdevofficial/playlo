@@ -49,6 +49,14 @@ const SCHEMA = `
     s INTEGER NOT NULL,
     n INTEGER NOT NULL DEFAULT 0
   );
+  CREATE TABLE IF NOT EXISTS save (
+    i INTEGER PRIMARY KEY,
+    p INTEGER NOT NULL DEFAULT 0,
+    s INTEGER NOT NULL DEFAULT 0,
+    cp INTEGER NOT NULL DEFAULT 0,
+    ck INTEGER NOT NULL DEFAULT 0,
+    cs INTEGER NOT NULL DEFAULT 0
+  );
 `;
 const q1 = (sql, ...p) => db.prepare(sql).get(...p);
 const qa = (sql, ...p) => db.prepare(sql).all(...p);
@@ -342,11 +350,26 @@ app.get("/api/users", (req, res) => {
   res.json({ users: us });
 });
 
+const saveOf = (id) => q1("SELECT * FROM save WHERE i = ?", id) || { p: 0, s: 0, cp: 0, ck: 0, cs: 0 };
+
 app.get("/api/users/:id", (req, res) => {
   const r = userById(req.params.id);
   if (!r) return res.status(404).json({ error: "not found" });
-  const a = firstLast(r.i);
-  res.json({ u: r.u || "", p: r.p || "", ll: a.l || 0, j: a.j || 0, s: { p: 0, j: a.j || 0, s: 0 }, c: { "1": { p: 0, k: 0, s: 0 } } });
+  const a = firstLast(r.i), v = saveOf(r.i);
+  res.json({ u: r.u || "", p: r.p || "", ll: a.l || 0, j: a.j || 0, s: { p: v.p, j: a.j || 0, s: v.s }, c: { "1": { p: v.cp, k: v.ck, s: v.cs } } });
+});
+
+// Save game data: add playtime and kills, keep the best time.
+app.post("/api/users/:id/save", need, (req, res) => {
+  const r = userById(req.params.id);
+  if (!r) return res.status(404).json({ error: "not found" });
+  if (r.i !== req.id) return res.status(403).json({ error: "forbidden" });
+  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const p = n(req.body?.p), k = n(req.body?.k), s = n(req.body?.s);
+  run(`INSERT INTO save(i, p, s, cp, ck, cs) VALUES(?,?,?,?,?,?)
+       ON CONFLICT(i) DO UPDATE SET p = p + excluded.p, s = MAX(s, excluded.s), cp = cp + excluded.cp, ck = ck + excluded.ck, cs = MAX(cs, excluded.cs)`,
+    r.i, p, s, p, k, s);
+  res.json({ ok: 1 });
 });
 
 // Save profile settings only: username (required) and picture (optional).
@@ -390,6 +413,7 @@ app.put("/api/admin/users/:id", (req, res) => {
   if (b.del) {
     rmImg(r.p);
     run("DELETE FROM dev WHERE id = ?", r.i);
+    run("DELETE FROM save WHERE i = ?", r.i);
     run("DELETE FROM users WHERE i = ?", r.i);
     return res.json({ ok: 1, deleted: r.i });
   }
