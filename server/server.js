@@ -1,8 +1,10 @@
 // Playlu account server for Wispbyte. Node 22.5+ (node:sqlite), express only.
 // Data: playlu.db (SQLite) + images/ folder for profile pictures.
 // Short names:
-//   users(i=id, u=username, e=email, h=password hash, p=picture path)
-//   dev(i=row, id=user id, d=device, ip=ip address, t=time)  -> device history; first row = joined date
+//   users(i=id, u=username, e=email, h=password hash, p=picture path, j=first time at Playlu, l=last login at Playlu)
+//   games(i=game id, n=game name) -> game 1 = Bonkly
+//   save(u=user id, g=game id, p=playtime, k=kills, s=best time, f=first time at game, l=last time at game)
+//   dev(i=row, id=user id, d=device, ip=ip address, t=time)  -> device history
 //   pending(e=email, h=password hash, c=code, x=expires, s=sent, n=tries)
 // Gmail addresses are saved without "@gmail.com" and get it back in code when read.
 // There are no login tokens and no server secret. A device is known by its IP address:
@@ -32,7 +34,9 @@ const SCHEMA = `
     u TEXT NOT NULL DEFAULT '',
     e TEXT NOT NULL UNIQUE,
     h TEXT NOT NULL,
-    p TEXT NOT NULL DEFAULT ''
+    p TEXT NOT NULL DEFAULT '',
+    j INTEGER NOT NULL DEFAULT 0,
+    l INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS dev (
     i INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,13 +53,19 @@ const SCHEMA = `
     s INTEGER NOT NULL,
     n INTEGER NOT NULL DEFAULT 0
   );
-  CREATE TABLE IF NOT EXISTS save (
+  CREATE TABLE IF NOT EXISTS games (
     i INTEGER PRIMARY KEY,
+    n TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS save (
+    u INTEGER NOT NULL,
+    g INTEGER NOT NULL,
     p INTEGER NOT NULL DEFAULT 0,
+    k INTEGER NOT NULL DEFAULT 0,
     s INTEGER NOT NULL DEFAULT 0,
-    cp INTEGER NOT NULL DEFAULT 0,
-    ck INTEGER NOT NULL DEFAULT 0,
-    cs INTEGER NOT NULL DEFAULT 0
+    f INTEGER NOT NULL DEFAULT 0,
+    l INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (u, g)
   );
 `;
 const q1 = (sql, ...p) => db.prepare(sql).get(...p);
@@ -118,10 +128,13 @@ const devName = (ua = "") => {
   const o = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Unknown";
   return b + " on " + o;
 };
-const firstLast = (id) => q1("SELECT MIN(t) AS j, MAX(t) AS l FROM dev WHERE id = ?", id) || {};
-const pack = (r) => {
-  const a = firstLast(r.i);
-  return { i: r.i, u: r.u || "", p: r.p || "", e: decE(r.e), j: a.j || 0, l: a.l || 0, a: isAdminEmail(r.e) ? 1 : 0 };
+// First time at Playlu (j) and last login at Playlu (l) are saved on the user row.
+// pack returns the previous login time (pl) so the page can say "you logged in after X".
+const pack = (r, prev) => ({ i: r.i, u: r.u || "", p: r.p || "", e: decE(r.e), j: r.j || 0, l: r.l || 0, pl: prev || 0, a: isAdminEmail(r.e) ? 1 : 0 });
+const touch = (r, t) => {
+  const prev = r.l || 0;
+  run("UPDATE users SET j = CASE WHEN j = 0 THEN ? ELSE j END, l = ? WHERE i = ?", t, t, r.i);
+  return prev;
 };
 // Device IP from the request (works behind the Wispbyte proxy).
 const clientIp = (req) => {
@@ -229,6 +242,14 @@ const newDev = (uid, req, extra = {}) => {
   try { fs.unlinkSync(OLD_JSON); console.log("removed old d.json"); } catch {}
 })();
 
+// Table shapes for this version. Old rows are not moved; delete playlu.db for a clean start.
+if (qa("PRAGMA table_info(save)").some((c) => c.name === "i")) db.exec("DROP TABLE save");
+db.exec(SCHEMA);
+for (const c of ["j", "l"]) {
+  if (!qa("PRAGMA table_info(users)").some((x) => x.name === c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+}
+run("INSERT OR IGNORE INTO games(i, n) VALUES(1, 'Bonkly')");
+
 function need(req, res, next) {
   const r = devUser(req, req.headers["x-uid"]);
   if (!r) return res.status(401).json({ error: "sign in first" });
@@ -294,12 +315,12 @@ app.post("/api/verify", (req, res) => {
     run("UPDATE pending SET n = n + 1 WHERE e = ?", e);
     return res.status(400).json({ error: "wrong code." });
   }
-  const info = run("INSERT INTO users(u, e, h, p) VALUES(?,?,?,?)", "", e, v.h, "");
+  const info = run("INSERT INTO users(u, e, h, p, j, l) VALUES(?,?,?,?,?,?)", "", e, v.h, "", t, t);
   const id = Number(info.lastInsertRowid);
   run("DELETE FROM pending WHERE e = ?", e);
-  newDev(id, req);
+  newDev(id, req, { t });
   console.log("verify ok:", decE(e), "id", id);
-  res.json(pack(userById(id)));
+  res.json(pack(userById(id), 0));
 });
 
 app.post("/api/login", (req, res) => {
@@ -308,8 +329,9 @@ app.post("/api/login", (req, res) => {
   if (!r) return res.status(401).json({ error: "wrong email or password" });
   const [salt, hex] = String(r.h || "").split(":");
   if (!salt || !hex || !same(hash(p, salt), hex)) return res.status(401).json({ error: "wrong email or password" });
-  newDev(r.i, req);
-  res.json(pack(r));
+  const t = now(), prev = touch(r, t);
+  newDev(r.i, req, { t });
+  res.json(pack(userById(r.i), prev));
 });
 
 // Sign out: remove this IP from this user's device rows so the next load does not sign in again.
@@ -332,8 +354,10 @@ app.post("/api/device", (req, res) => {
     : q1("SELECT i, id, t FROM dev WHERE ip = ? ORDER BY t DESC, i DESC LIMIT 1", ip);
   const r = d && userById(d.id);
   if (!r) return res.json(null);
+  const prev = r.l || 0;
+  if (t - prev > 60) touch(r, t);
   if (t - (d.t || 0) > 60) run("INSERT INTO dev(id, d, ip, t) VALUES(?,?,?,?)", r.i, devName(req.headers["user-agent"] || ""), ip, t);
-  res.json(pack(r));
+  res.json(pack(userById(r.i), prev));
 });
 
 app.get("/api/me", need, (req, res) => res.json(pack(userById(req.id))));
@@ -343,32 +367,38 @@ app.get("/api/health", (req, res) => res.json({ mail: !!BREVO_KEY, from: BREVO_F
 
 // All users for the Users tab: id, username, picture, joined and last seen.
 app.get("/api/users", (req, res) => {
-  const us = qa("SELECT i, u, p FROM users ORDER BY i").map((r) => {
-    const a = firstLast(r.i);
-    return { i: r.i, u: r.u || "", p: r.p || "", j: a.j || 0, l: a.l || 0 };
-  });
-  res.json({ users: us });
+  res.json({ users: qa("SELECT i, u, p, j, l FROM users ORDER BY i").map((r) => ({ i: r.i, u: r.u || "", p: r.p || "", j: r.j || 0, l: r.l || 0 })) });
 });
 
-const saveOf = (id) => q1("SELECT * FROM save WHERE i = ?", id) || { p: 0, s: 0, cp: 0, ck: 0, cs: 0 };
+// Games list: id + name. Bonkly is game 1.
+app.get("/api/games", (req, res) => res.json({ games: qa("SELECT i, n FROM games ORDER BY i") }));
+
+// Saves of one user, keyed by game id: { "1": { n, p, k, s, f, l } }
+const gameSaves = (id) => {
+  const out = {};
+  for (const x of qa("SELECT s.g, g.n, s.p, s.k, s.s, s.f, s.l FROM save s JOIN games g ON g.i = s.g WHERE s.u = ? ORDER BY s.g", id)) {
+    out[x.g] = { n: x.n, p: x.p, k: x.k, s: x.s, f: x.f, l: x.l };
+  }
+  return out;
+};
 
 app.get("/api/users/:id", (req, res) => {
   const r = userById(req.params.id);
   if (!r) return res.status(404).json({ error: "not found" });
-  const a = firstLast(r.i), v = saveOf(r.i);
-  res.json({ u: r.u || "", p: r.p || "", ll: a.l || 0, j: a.j || 0, s: { p: v.p, j: a.j || 0, s: v.s }, c: { "1": { p: v.cp, k: v.ck, s: v.cs } } });
+  res.json({ i: r.i, u: r.u || "", p: r.p || "", j: r.j || 0, l: r.l || 0, g: gameSaves(r.i) });
 });
 
-// Save game data: add playtime and kills, keep the best time.
+// Save game data: add playtime and kills, keep the best time, set first/last play time.
 app.post("/api/users/:id/save", need, (req, res) => {
   const r = userById(req.params.id);
   if (!r) return res.status(404).json({ error: "not found" });
   if (r.i !== req.id) return res.status(403).json({ error: "forbidden" });
   const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  const p = n(req.body?.p), k = n(req.body?.k), s = n(req.body?.s);
-  run(`INSERT INTO save(i, p, s, cp, ck, cs) VALUES(?,?,?,?,?,?)
-       ON CONFLICT(i) DO UPDATE SET p = p + excluded.p, s = MAX(s, excluded.s), cp = cp + excluded.cp, ck = ck + excluded.ck, cs = MAX(cs, excluded.cs)`,
-    r.i, p, s, p, k, s);
+  const g = n(req.body?.g) || 1, t = now();
+  if (!q1("SELECT i FROM games WHERE i = ?", g)) return res.status(400).json({ error: "unknown game" });
+  run(`INSERT INTO save(u, g, p, k, s, f, l) VALUES(?,?,?,?,?,?,?)
+       ON CONFLICT(u, g) DO UPDATE SET p = p + excluded.p, k = k + excluded.k, s = MAX(s, excluded.s), l = excluded.l`,
+    r.i, g, n(req.body?.p), n(req.body?.k), n(req.body?.s), t, t);
   res.json({ ok: 1 });
 });
 
@@ -413,7 +443,7 @@ app.put("/api/admin/users/:id", (req, res) => {
   if (b.del) {
     rmImg(r.p);
     run("DELETE FROM dev WHERE id = ?", r.i);
-    run("DELETE FROM save WHERE i = ?", r.i);
+    run("DELETE FROM save WHERE u = ?", r.i);
     run("DELETE FROM users WHERE i = ?", r.i);
     return res.json({ ok: 1, deleted: r.i });
   }

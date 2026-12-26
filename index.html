@@ -89,6 +89,7 @@ main#lobby{flex:1;min-height:0;display:flex;flex-direction:column;position:relat
 /* title, hints, start button + white progress cards */
 .details{display:flex;align-items:stretch;gap:clamp(1rem,3vw,2.25rem);flex:1;min-height:0;margin-top:clamp(.6rem,1.8vh,1.3rem)}
 .left{flex:0 0 clamp(210px,22vw,292px);display:flex;flex-direction:column;justify-content:center;gap:.45rem;min-width:0}
+.greet{font-family:var(--display);font-size:.84rem;font-weight:600;line-height:1.35;color:#dbe7ff;background:rgba(90,174,255,.12);border:1px solid rgba(90,174,255,.28);border-radius:14px;padding:.45rem .8rem;width:fit-content;max-width:100%;margin-bottom:.35rem}
 .hints{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.1rem;margin-bottom:.15rem}
 .hint{display:inline-flex;align-items:center;gap:.38rem;background:none;border:0;padding:0;font:600 .76rem var(--body);color:var(--mt2);cursor:pointer;white-space:nowrap}
 .hint:hover{text-decoration:underline}
@@ -283,6 +284,7 @@ footer a:hover{color:var(--accent)}
       </div>
       <div class="details">
         <div class="left">
+          <div id="greet" class="greet" hidden></div>
           <div class="hints">
             <button class="hint" id="ab" type="button"><svg class="g pink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>Account</button>
             <button class="hint" id="hSettings" type="button"><svg class="g green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 5l8 14H4z"/></svg>Settings</button>
@@ -371,6 +373,6 @@ footer a:hover{color:var(--accent)}
   if(q("hCommunity"))q("hCommunity").addEventListener("click",function(){show("pvCommunity")});
 })();
 </script>
-<script type="module" src="/c.js?v=10"></script>
+<script type="module" src="/c.js?v=11"></script>
 </body>
 </html>
