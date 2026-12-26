@@ -6,3 +6,4 @@ server/playlu.db
 server/playlu.db-journal
 server/playlu.db-wal
 server/playlu.db-shm
+server/images/
